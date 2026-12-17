@@ -29,6 +29,8 @@
 
 # Maple Mono
 
+> [Personal builds and checksums](PERSONAL-BUILDS.md) · Choose a weight and spacing profile from this fork. The upstream guide follows below.
+
 Maple Mono is an open source monospace font focused on smoothing your coding flow.
 
 I created it to enhance my working experience, and hope that it can be useful to others.
