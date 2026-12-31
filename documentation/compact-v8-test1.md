@@ -33,10 +33,30 @@ scaling and does not directly measure stroke width.
 | Bold Italic | 50.31 | 42.00 | +8 | 49.96 | 99.92% | 97.35% |
 
 The final Regular Han centroid is 382.18, compared with 382.83 in V7.
-The preliminary macOS reference run measured 383.56 for Hiragino Sans GB W3.
+The macOS reference run measured 383.56 for Hiragino Sans GB W3.
 The V8 Regular Latin centroid is 334.02, compared with 334.18 in V7 and
 335.55 for Menlo Regular. Reference measurements guide visual review.
 The position adjustment uses V7. Check real text in Emacs before promotion.
+
+## macOS verification
+
+The [macOS 26.7.3 check](https://github.com/Defenceforce1/maple-font/actions/runs/52890456052/job/163752994101)
+verified the four SHA-256 checksums in the original trial artifact. Core Text
+selected the expected PostScript name and style traits for each face. At
+14 pt, all four measured 7.7 pt for A and 15.4 pt for 中. Registration lasted
+only for the lifetime of the test process.
+
+All six reference faces were available. The following vertical ink centers
+use the same 1000 UPM scale and the corresponding Latin or Han sample above.
+
+| System face | Center |
+| --- | ---: |
+| Menlo Regular | 335.550 |
+| Menlo Italic | 335.281 |
+| Menlo Bold | 334.924 |
+| Menlo Bold Italic | 334.803 |
+| Hiragino Sans GB W3 | 383.559 |
+| Hiragino Sans GB W6 | 383.712 |
 
 ## Storage experiment
 
