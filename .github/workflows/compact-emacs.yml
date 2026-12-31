@@ -35,28 +35,39 @@ jobs:
           cp fonts/personal-work/v7-*.ttf trial/MapleMonoCompactV8*.ttf ~/Library/Fonts/
       - name: Set up graphical GNU Emacs
         run: |
-          brew install --cask emacs-app
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask emacs-app
           /Applications/Emacs.app/Contents/MacOS/Emacs --version
       - name: Render only the Emacs specimen window
         run: |
           mkdir -p result
-          export SPECIMEN_DIR="$PWD/result"
           clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >result/emacs.log 2>&1 &
-          pid=$!
-          for i in {1..70}; do
-            if [[ -e result/ready || -e result/failed ]]; then break; fi
-            sleep 1
+          for size in 16 22; do
+            export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
+            mkdir -p "$SPECIMEN_DIR"
+            /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
+            pid=$!
+            for i in {1..70}; do
+              if [[ -e "$SPECIMEN_DIR"/ready || -e "$SPECIMEN_DIR"/failed ]]; then break; fi
+              sleep 1
+            done
+            cat "$SPECIMEN_DIR"/emacs.log
+            cat "$SPECIMEN_DIR"/metrics.txt || true
+            test -e "$SPECIMEN_DIR"/ready
+            sleep 2
+            wid=$("$RUNNER_TEMP/window")
+            test -n "$wid"
+            screencapture -x -o -l "$wid" "$SPECIMEN_DIR"/Emacs-Compact-$size.png
+            sips -g pixelWidth -g pixelHeight "$SPECIMEN_DIR"/Emacs-Compact-$size.png
+            kill "$pid" || true
+            wait "$pid" || true
           done
-          cat result/emacs.log
-          cat result/metrics.txt || true
-          test -e result/ready
-          sleep 2
-          wid=$("$RUNNER_TEMP/window")
-          test -n "$wid"
-          screencapture -x -o -l "$wid" result/Emacs-Compact.png
-          sips -g pixelWidth -g pixelHeight result/Emacs-Compact.png
-          kill "$pid" || true
+          for size in 16 22; do
+            grep -F 'system 数 Hiragino Sans GB' "result/$size/metrics.txt"
+            grep -F 'system 定 Hiragino Sans GB' "result/$size/metrics.txt"
+            grep -F 'system L Menlo' "result/$size/metrics.txt"
+            grep -F 'v8 数 Maple Mono Compact V8' "result/$size/metrics.txt"
+            grep -F 'v7 数 Maple Mono Compact L300' "result/$size/metrics.txt"
+          done
       - if: always()
         uses: actions/upload-artifact@v6
         with:
