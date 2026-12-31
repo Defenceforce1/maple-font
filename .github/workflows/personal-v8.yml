@@ -1,0 +1,42 @@
+name: Compact V8 test
+on:
+  push:
+    branches: [personal-v8]
+    paths:
+      - '.github/workflows/personal-v8.yml'
+      - 'personal/**'
+      - 'scripts/**'
+      - 'sources/**'
+      - 'uv.lock'
+      - 'build.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compact-v8-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/personal-v8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MAPLE_NO_NATIVE: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --no-dev --python 3.13
+      - name: Fetch and verify the V7 reference
+        run: |
+          uv run --no-sync python -m personal.reference
+      - name: Compile narrow V8 masters
+        run: |
+          cp personal/upstream.json config.json
+          uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable --no-cn
+          find fonts -name '*.ttf'
