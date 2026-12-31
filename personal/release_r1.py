@@ -19,7 +19,12 @@ OUT = Path("release")
 
 def check_shaping(path):
     font = hb.Font(hb.Face(path.read_bytes()))
-    for string in ("-> ==> == !== <= >= >>= ffi fi fl", "A\u0301", "e\u0301", "a\u0308"):
+    for string in (
+        "-> ==> == !== <= >= >>= ffi fi fl",
+        "A\u0301",
+        "e\u0301",
+        "a\u0308",
+    ):
         buf = hb.Buffer()
         buf.add_str(string)
         buf.guess_segment_properties()
@@ -46,8 +51,16 @@ def verify(source, target, style):
         assert all("Test 9" not in n.toUnicode() for n in font["name"].names)
         assert font["OS/2"].usWeightClass == CONFIG["registered_weights"][style]
         bold, italic = style.startswith("Bold"), style.endswith("Italic")
-        assert bool(font["OS/2"].fsSelection & 32) == bool(font["head"].macStyle & 1) == bold
-        assert bool(font["OS/2"].fsSelection & 1) == bool(font["head"].macStyle & 2) == italic
+        assert (
+            bool(font["OS/2"].fsSelection & 32)
+            == bool(font["head"].macStyle & 1)
+            == bold
+        )
+        assert (
+            bool(font["OS/2"].fsSelection & 1)
+            == bool(font["head"].macStyle & 2)
+            == italic
+        )
         for key, group in (("cwgt", "han"), ("lwgt", "latin_letters")):
             expected = CONFIG["outline_weights"][group]["bold" if bold else "regular"]
             assert int(font["meta"].data[key]) == expected
@@ -61,7 +74,11 @@ def verify(source, target, style):
         assert all(font["hmtx"][cm[c]][0] == 1100 for c in HAN)
         assert not any(map(excluded_codepoint, cm))
         stats = audit_font(font)
-        assert stats["kana"] and not stats["nonmark_ligatures"] and not stats["coding_features"]
+        assert (
+            stats["kana"]
+            and not stats["nonmark_ligatures"]
+            and not stats["coding_features"]
+        )
         assert "Jpan" in str(font["meta"].data)
         assert set(range(0x239B, 0x23B4)) <= cm.keys()
         assert font["hmtx"][cm[0x216B]][0] == 1100
