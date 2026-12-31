@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p result
           clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          for size in 16 22 32 40; do
+          for size in 26 16 22 32 40; do
             export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
             mkdir -p "$SPECIMEN_DIR"
             /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
@@ -103,7 +103,7 @@ jobs:
             kill "$pid" || true
             wait "$pid" || true
           done
-          for size in 16 22 32 40; do
+          for size in 26 16 22 32 40; do
             for version in 't9:V8 Test 9' 't8:V8 Test 8' 'v7:L300 C300 Normal NL NR CN'; do
               id=${version%%:*}
               family="Maple Mono Compact ${version#*:}"
@@ -118,7 +118,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Test9-Comparison
+          name: Emacs-Test9-Comparison-26pt
           path: result
           retention-days: 7
           if-no-files-found: warn
