@@ -1,7 +1,7 @@
-name: Compact Test 4 vs V7 in Emacs
+name: Compact Test 6 vs Test 3, Test 4 and V7 in Emacs
 on:
   push:
-    branches: [personal-v8-test4]
+    branches: [personal-v8-test6]
     paths: ['compact-emacs/**', '.github/workflows/compact-emacs.yml']
   workflow_dispatch:
 permissions:
@@ -24,16 +24,23 @@ jobs:
           github-token: ${{ github.token }}
           path: test3
       - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: MapleMonoCompact-V8-Test4
+          run-id: 52923537156
+          github-token: ${{ github.token }}
+          path: test4
+      - run: cd test4 && shasum -a 256 -c SHA256SUMS
       - name: Make the four faces from the checked Test 3 archive
         run: |
           (cd test3 && shasum -a 256 -c SHA256SUMS)
-          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.test4
+          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.test6
           (cd trial && shasum -a 256 *.ttf > SHA256SUMS)
-          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test4.m -o "$RUNNER_TEMP/check-fonts"
+          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test6.m -o "$RUNNER_TEMP/check-fonts"
           "$RUNNER_TEMP/check-fonts" trial/*.ttf
       - uses: actions/upload-artifact@v6
         with:
-          name: MapleMonoCompact-V8-Test4
+          name: MapleMonoCompact-V8-Test6
           path: trial/
           retention-days: 7
           if-no-files-found: error
@@ -41,7 +48,7 @@ jobs:
         run: |
           uv run --no-project --python 3.13 python -m personal.reference
           mkdir -p ~/Library/Fonts result
-          cp fonts/personal-work/v7-*.ttf trial/*.ttf ~/Library/Fonts/
+          cp fonts/personal-work/v7-*.ttf test3/*.ttf test4/*.ttf trial/*.ttf ~/Library/Fonts/
           cp trial/metrics.json result/
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
@@ -52,7 +59,7 @@ jobs:
         run: |
           mkdir -p result
           clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          for size in 16 22; do
+          for size in 16 22 40; do
             export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
             mkdir -p "$SPECIMEN_DIR"
             /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
@@ -72,17 +79,21 @@ jobs:
             kill "$pid" || true
             wait "$pid" || true
           done
-          for size in 16 22; do
-            grep -F 'v8 数 Maple Mono Compact V8 Test 4 regular normal' "result/$size/metrics.txt"
-            grep -F 'v8 定 Maple Mono Compact V8 Test 4 bold normal' "result/$size/metrics.txt"
-            grep -F 'v8 Theorem Maple Mono Compact V8 Test 4 bold normal' "result/$size/metrics.txt"
-            grep -F 'v8 Proof Maple Mono Compact V8 Test 4 bold italic' "result/$size/metrics.txt"
-            grep -F 'v7 数 Maple Mono Compact L300' "result/$size/metrics.txt"
+          for size in 16 22 40; do
+            for version in 't6:V8 Test 6' 't4:V8 Test 4' 't3:V8 L300 C300' 'v7:L300 C300 Normal NL NR CN'; do
+              id=${version%%:*}
+              family="Maple Mono Compact ${version#*:}"
+              for c in 数 国 H L; do
+                grep -F "$id $c $family regular normal" "result/$size/metrics.txt"
+              done
+              grep -F "$id 定 $family bold normal" "result/$size/metrics.txt"
+              grep -F "$id Proof $family bold italic" "result/$size/metrics.txt"
+            done
           done
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Test4-vs-V7
+          name: Emacs-Test6-Comparison
           path: result
           retention-days: 7
           if-no-files-found: warn
