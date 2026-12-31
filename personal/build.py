@@ -8,6 +8,7 @@ from fontTools.misc.fixedTools import otRound
 import uharfbuzz as hb
 
 from personal.compat import restore_missing
+from personal.contrast import check_contrast, select_bold
 from personal.measure import HAN, LATIN, compare, measure
 from personal.profile import apply_chinese_only_profile, audit_font, excluded_codepoint
 from personal.reference import PROFILE, WORK
@@ -88,6 +89,8 @@ def verify(path, style, old, report):
     with load_font(path) as f:
         cm = f.getBestCmap()
         assert "fvar" not in f and f["post"].isFixedPitch
+        for key, group in (("lwgt", "latin"), ("cwgt", "cjk")):
+            assert int(f["meta"].data[key]) == report["outline_weights"][group]
         assert f["head"].unitsPerEm == 1000
         assert f["name"].getDebugName(6) == path.stem
         assert f["OS/2"].usWeightClass == PROFILE["registered_weights"][style]
@@ -131,11 +134,12 @@ def verify(path, style, old, report):
             assert sum(p.x_advance for p in buf.glyph_positions) == 550
 
 
-def build_style(cfg, entry, cores, bases, style):
+def build_style(cfg, entry, cores, bases, style, weights):
     print("Building", style)
     index = int(style.endswith("Italic"))
     key = "bold" if style.startswith("Bold") else "regular"
-    latin, cjk = OPTIONS["latin"][key], OPTIONS["cjk"][key]
+    latin, cjk = (weights[group]["selected"] if key == "bold" else OPTIONS[group][key]
+                  for group in ("latin", "cjk"))
     core = WORK / f"Latin-{style}.ttf"
     cn = WORK / f"Chinese-{style}.ttf"
     instance(cores[index], latin, core)
@@ -148,6 +152,7 @@ def build_style(cfg, entry, cores, bases, style):
             restored = restore_missing(old, font)
             report = compare(old, font)
             report["restored"] = restored
+            report["outline_weights"] = {"latin": latin, "cjk": cjk}
             calibrate(font, report)
             save_font_atomic(font, target)
         verify(target, style, old, report)
@@ -160,15 +165,17 @@ def build(cfg):
     entry, = cfg.get_selected_cjk_entries()
     cores = variable_paths(Path("fonts/Variable"), cfg.family_name_compact)
     bases = CJKBaseResolver(cfg).resolve_variable_base(entry)
+    weights = {"latin": select_bold(cores[0], "latin"), "cjk": select_bold(bases[0], "cjk")}
     with ProcessPoolExecutor(max_workers=2) as pool:
-        jobs = {style:pool.submit(build_style, cfg, entry, cores, bases, style)
+        jobs = {style:pool.submit(build_style, cfg, entry, cores, bases, style, weights)
                 for style in PROFILE["registered_weights"]}
         results = {style:job.result() for style, job in jobs.items()}
     assert len(list(DEST.glob("*.ttf"))) == 4
     for name in ("OFL.txt", "AUTHORS.txt", "personal/calibration.json", "config.json"):
         shutil.copy(name, DEST)
     (DEST / "metrics.json").write_text(json.dumps(
-        dict(commit=os.getenv("GITHUB_SHA"), faces=results), indent=2, ensure_ascii=False)+"\n")
+        dict(commit=os.getenv("GITHUB_SHA"), faces=results, trial=2,
+             weight_search=weights, contrast=check_contrast(results)), indent=2, ensure_ascii=False)+"\n")
 
 
 if __name__ == "__main__":

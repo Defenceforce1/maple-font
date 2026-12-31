@@ -47,7 +47,7 @@ jobs:
         run: cd trial && sha256sum *.ttf > SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
-          name: MapleMonoCompact-V8-Test1
+          name: MapleMonoCompact-V8-Test2
           path: trial/
           retention-days: 7
           if-no-files-found: error
@@ -55,14 +55,14 @@ jobs:
   macos:
     needs: build
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test1
+          name: MapleMonoCompact-V8-Test2
           path: trial
       - name: Verify the exact archive contents and linked Core Text faces
         run: |
