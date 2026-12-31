@@ -1,221 +1,109 @@
-name: Compact V8 R1 release
+name: Check R1 recovery and retire temporary V8 packages
 on:
   push:
     branches: [personal-v8]
-    paths: ['personal/compact-v8-r1.json', 'personal/release_r1.py', '.github/workflows/compact-r1.yml', 'compact-emacs/specimen.el']
-  workflow_dispatch:
-
+    paths: ['.github/workflows/compact-r1.yml']
 permissions:
   contents: read
-  actions: read
-concurrency:
-  group: compact-v8-r1
-  cancel-in-progress: true
 
 jobs:
-  package:
-    if: github.ref == 'refs/heads/personal-v8' && github.repository == 'Defenceforce1/maple-font'
+  verify:
+    if: github.repository == 'Defenceforce1/maple-font'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      MAPLE_NO_NATIVE: '1'
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - run: git status --short && git diff --check HEAD^ HEAD && git diff --stat HEAD^ HEAD
-      - uses: actions/download-artifact@v7
-        with:
-          name: MapleMonoCompact-V8-Test9
-          run-id: 52947813945
-          github-token: ${{ github.token }}
-          path: candidate
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --locked --python 3.13
-      - name: Verify the build environment
-        run: |
-          uv run --no-sync build.py --dry
-          uv run --no-sync ruff format --check personal/release_r1.py
-          uv run --no-sync ruff check personal/release_r1.py
-          uv run --no-sync ty check
-          uv run --no-sync python -m unittest discover -s scripts/tests
-      - name: Promote the accepted files and verify every non-naming table
-        run: |
-          (cd candidate && sha256sum -c SHA256SUMS)
-          uv run --no-sync python -m personal.reference
-          uv run --no-sync python -m personal.release_r1
-          cat checks.json
-          cp OFL.txt AUTHORS.txt personal/compact-v8-r1.json release/
-          cp PERSONAL-BUILDS.md release/README.md
-          (cd release && sha256sum *.ttf > SHA256SUMS)
-      - uses: actions/upload-artifact@v6
-        with:
-          name: compact-r1-verified
-          path: |
-            release/
-            checks.json
-          if-no-files-found: error
-          retention-days: 7
-
-  macos:
-    needs: package
-    runs-on: macos-15
-    timeout-minutes: 30
-    env:
-      COMPACT_RELEASE: r1
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v7
-        with:
-          name: compact-r1-verified
-          path: verified
-      - uses: actions/download-artifact@v7
-        with:
-          name: MapleMonoCompact-V8-Test9
-          run-id: 52947813945
-          github-token: ${{ github.token }}
-          path: candidate
-      - uses: astral-sh/setup-uv@v7
-      - name: Verify Core Text family selection and measure reference faces
-        run: |
-          (cd verified/release && shasum -a 256 -c SHA256SUMS)
-          (cd candidate && shasum -a 256 -c SHA256SUMS)
-          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/verify-r1.m -o "$RUNNER_TEMP/check-fonts"
-          "$RUNNER_TEMP/check-fonts" verified/release/*.ttf
-          uv run --no-project --python 3.13 python -m personal.reference
-          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.mac
-          mkdir -p ~/Library/Fonts
-          cp verified/release/*.ttf candidate/*.ttf fonts/personal-work/v7-*.ttf ~/Library/Fonts/
-      - name: Set up graphical GNU Emacs
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask emacs-app
-          /Applications/Emacs.app/Contents/MacOS/Emacs --version
-      - name: Render only the Emacs specimen window
-        run: |
-          mkdir -p result
-          clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          for size in 26; do
-            export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
-            mkdir -p "$SPECIMEN_DIR"
-            /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
-            pid=$!
-            for i in {1..70}; do
-              if [[ -e "$SPECIMEN_DIR"/ready || -e "$SPECIMEN_DIR"/failed ]]; then break; fi
-              sleep 1
-            done
-            cat "$SPECIMEN_DIR"/emacs.log
-            cat "$SPECIMEN_DIR"/metrics.txt || true
-            test -e "$SPECIMEN_DIR"/ready
-            sleep 2
-            wid=$("$RUNNER_TEMP/window")
-            test -n "$wid"
-            screencapture -x -o -l "$wid" "$SPECIMEN_DIR"/Emacs-Compact-$size.png
-            sips -g pixelWidth -g pixelHeight "$SPECIMEN_DIR"/Emacs-Compact-$size.png
-            kill "$pid" || true
-            wait "$pid" || true
-          done
-          for size in 26; do
-            for version in 't9:V8' 't8:V8 Test 9' 'v7:L300 C300 Normal NL NR CN'; do
-              id=${version%%:*}
-              family="Maple Mono Compact ${version#*:}"
-              for c in 数 国 H L; do
-                grep -F "$id $c $family regular normal" "result/$size/metrics.txt"
-              done
-              grep -F "$id 定 $family bold normal" "result/$size/metrics.txt"
-              if [[ "$size" != 40 ]]; then grep -F "$id Theorem $family bold normal" "result/$size/metrics.txt"; fi
-              grep -F "$id 证明 $family bold italic" "result/$size/metrics.txt"
-              grep -F "$id Proof $family bold italic" "result/$size/metrics.txt"
-            done
-          done
-          mkdir -p proof
-          cp result/26/Emacs-Compact-26.png proof/Emacs-Compact-V8-R1-26pt.png
-          cp result/26/metrics.txt proof/Emacs-26pt.txt
-          cp mac-reference.json proof/
-      - uses: actions/upload-artifact@v6
-        with:
-          name: compact-r1-macos
-          path: proof/
-          retention-days: 7
-          if-no-files-found: error
-
-  publish:
-    needs: [package, macos]
-    if: github.ref == 'refs/heads/personal-v8' && github.repository == 'Defenceforce1/maple-font'
-    permissions:
-      contents: write
-      actions: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: compact-r1-verified
-          path: verified
-      - uses: actions/download-artifact@v7
-        with:
-          name: compact-r1-macos
-          path: proof
-      - name: Publish the tested commit and check the public download
+      - name: Recover the accepted Test 9 files from the permanent R1 ZIP
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag=personal-v8.0-r1
-          stem=MapleMonoCompactV8-R1
-          test "$(jq -r .tag verified/release/compact-v8-r1.json)" = "$tag"
-          mkdir assets
-          (cd verified/release && sha256sum -c SHA256SUMS && zip -X -9 ../../assets/$stem.zip *.ttf OFL.txt AUTHORS.txt README.md compact-v8-r1.json SHA256SUMS)
-          (cd assets && sha256sum "$stem.zip" > "$stem.sha256" && cat "$stem.sha256")
-          cp proof/*.png assets/
-          {
-            echo "Maple Mono Compact V8 R1 · $GITHUB_SHA"
-            cat verified/release/README.md
-            cat verified/release/SHA256SUMS verified/checks.json proof/Emacs-26pt.txt proof/mac-reference.json
-          } > "assets/$stem-report.txt"
-          {
-            echo 'Stable release of **Maple Mono Compact V8**. The four unhinted CN faces preserve the approved Test 9 outlines and spacing.'
-            echo
-            echo 'Install all four TTFs and select `Maple Mono Compact V8`. The 26 pt Emacs comparison shows R1, Test 9 and V7 from top to bottom.'
-            echo
-            echo "Latin letters 300 / 550 · Han 266 / 496 · 550 / 1100 units · line height 0.90."
-            echo
-            echo "[Design decisions and parameters](https://github.com/$GH_REPO/blob/$GITHUB_SHA/PERSONAL-BUILDS.md) · [Verification run](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
-            echo
-            echo "SHA-256 · $(cut -d' ' -f1 assets/$stem.sha256)"
-            echo
-            echo "![26 pt in Emacs](https://github.com/$GH_REPO/releases/download/$tag/Emacs-Compact-V8-R1-26pt.png)"
-          } > notes.md
-          gh release create "$tag" assets/* --target "$GITHUB_SHA" --title "Maple Mono Compact V8 R1" --notes-file notes.md --latest
-          gh release view "$tag" --json isDraft,isPrerelease,tagName,url,assets
-          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
-          mkdir check
-          cd check
-          curl --retry 5 --retry-all-errors -fsSL "https://github.com/$GH_REPO/releases/download/$tag/$stem.zip" -o "$stem.zip"
-          sha256sum -c "../assets/$stem.sha256"
-          unzip -q "$stem.zip"
-          sha256sum -c SHA256SUMS
-      - name: Retire only merged, unchanged V8 trial branches
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "7c61456666c67c58b6a4464193025547840d1218"
+          gh release download "$tag" -p 'MapleMonoCompactV8-R1.zip'
+          echo '03047f4b8113c1e78e93f4fe70bd6fbdcef162caadc13cd2cf0c6b748a00c57b  MapleMonoCompactV8-R1.zip' | sha256sum -c -
+          unzip -q MapleMonoCompactV8-R1.zip -d published
+          (cd published && sha256sum -c SHA256SUMS)
+          mkdir candidate
+          uv run --no-project --python 3.13 --with fonttools==4.63.0 python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          from scripts.font_ops.fonttools import load_font, save_font_atomic
+
+          config = json.loads(Path("personal/compact-v8-r1.json").read_text())
+          family = config["family"] + " Test 9"
+          for name, digest in config["candidate"]["sha256"].items():
+              path = Path("candidate") / name
+              ps = path.stem
+              style = ps.split("-")[-1].replace("BoldItalic", "Bold Italic")
+              with load_font(Path("published") / name.replace("Test9", "")) as font:
+                  for key, value in {
+                      1: family,
+                      3: f"8.005;Trial9;{ps}",
+                      4: f"{family} {style}",
+                      5: "Version 8.005",
+                      6: ps,
+                      16: family,
+                  }.items():
+                      font["name"].setName(value, key, 3, 1, 0x409)
+                  save_font_atomic(font, path)
+              actual = hashlib.sha256(path.read_bytes()).hexdigest()
+              print(name, actual)
+              assert actual == digest
+          PY
+
+  cleanup:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Remove only the pinned temporary V8 build artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          while read -r branch expected; do
-            test "$(gh api "repos/$GH_REPO/compare/$expected...$GITHUB_SHA" --jq .behind_by)" = 0
-            current=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)
-            if [[ "$current" == "$expected" && "$(gh api "repos/$GH_REPO/pulls?state=open&head=Defenceforce1:$branch" --jq length)" == 0 ]]; then
-              gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
-              echo "Retired $branch at $expected"
-            fi
-          done <<'BRANCHES'
-          personal-v8-test4 416765cd0811f0f00d4da3da230a6defff59e50a
-          personal-v8-test5 8ca15dab5bca4a91aad5123fed275cb437bda33b
-          personal-v8-test6 705feb1b4231dccbda20f00dca88e696c27cec89
-          personal-v8-test7 509239cecacb5e55d6722ab0a39015031fd635a1
-          personal-v8-test8 552407b2506994a3fb7a2aa22c366ef879a47fb3
-          personal-v8-test9 90e2fa0dedc9b05b61bc4e57a750cd9f021b97cb
-          BRANCHES
+          while read -r id run name; do
+            ref="repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            actual=$(gh api "$ref" --jq '[.workflow_run.id,.name] | join(" ")')
+            test "$actual" = "$run $name"
+            gh api -X DELETE "$ref"
+            echo "Removed $id $name"
+          done <<'PACKAGES'
+          18324616950 52952896509 compact-r1-verified
+          18323859404 52951778501 compact-r1-verified
+          18323679666 52952896509 compact-r1-macos
+          18323141872 52947813945 Emacs-Test9-Comparison
+          18322812672 52949078315 MapleMonoCompact-V8-Test9
+          18322798293 52948962902 Emacs-Test9-Comparison-26pt
+          18322614721 52948962902 MapleMonoCompact-V8-Test9
+          18322424431 52949078315 Emacs-Test9-Comparison-26pt
+          18321494378 52947813945 MapleMonoCompact-V8-Test9
+          18320901584 52942324933 Emacs-Test8-Comparison
+          18319419365 52942324933 MapleMonoCompact-V8-Test8
+          18315872859 52931478916 MapleMonoCompact-V8-Test7
+          18315639913 52931478916 Emacs-Test7-Comparison
+          18315011655 52929033253 MapleMonoCompact-V8-Test6
+          18314947978 52929033253 Emacs-Test6-Comparison
+          18313866975 52925812004 MapleMonoCompact-V8-Test5
+          18313393906 52925812004 Emacs-Test5-Comparison
+          18313200300 52923537156 MapleMonoCompact-V8-Test4
+          18312099600 52923537156 Emacs-Test4-vs-V7
+          18303446636 52899575471 Emacs-Compact
+          18303431045 52899156969 Compact-V8-macOS-metrics
+          18303215588 52899156969 MapleMonoCompact-V8-Test3
+          18302717198 52898876541 Compact-V8-macOS-metrics
+          18302449187 52898876541 MapleMonoCompact-V8-Test2
+          18302022024 52897654510 Emacs-Compact
+          18301457307 52895392836 Emacs-Compact
+          18301312247 52896421807 Emacs-Compact
+          18300591991 52890456052 Compact-V8-macOS-metrics
+          18299421368 52889738546 Compact-V8-macOS-metrics
+          18298821701 52889462262 MapleMonoCompact-V8-Test1
+          18298564927 52889738546 MapleMonoCompact-V8-Test1
+          18298279269 52890456052 MapleMonoCompact-V8-Test1
+          PACKAGES
