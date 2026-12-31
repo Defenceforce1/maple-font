@@ -40,6 +40,13 @@ def compare(style):
     with TTFont(f"fonts/personal-work/v7-{style}.ttf") as old, TTFont(path) as new:
         assert old["head"].unitsPerEm == new["head"].unitsPerEm == 1000
         a, b = sample(old), sample(new)
+        if style == "Regular":
+            # Keep this block count distinct from the mixed Emacs sample.
+            for label, font in (("V7", old), ("V8", new)):
+                cmap = font.getBestCmap()
+                count = len(set(range(0x2200, 0x2300)).intersection(cmap))
+                print("Operators", label, count, "of 256")
+                print("Native", label, "".join(c for c in "αβλ∂∑∫∞∇≲ℕℝℤℂϑ⩽⅓①" if ord(c) in cmap))
     output = {}
     for key, chars in GROUPS.items():
         ratios = [b[c][2] / a[c][2] for c in chars if a[c][2]]

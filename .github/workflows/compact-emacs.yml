@@ -6,9 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: Compact V8 test run ID
-        required: true
-        default: '52890456052'
+        description: Compact V8 Test 3 run ID (blank selects the newest available build)
+        required: false
+      compare_first:
+        description: Include the short-lived Test 1 and 2 references in a contrast specimen
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -17,22 +20,67 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
+      - name: Resolve available trial archives
+        id: builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.run }}
+          WANT_FIRST: ${{ github.event_name == 'push' || inputs.compare_first }}
+        run: |
+          run="$REQUESTED_RUN"
+          if [[ -z "$run" ]]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=MapleMonoCompact-V8-Test3&per_page=30" \
+              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "personal-v8")] | max_by(.id).workflow_run.id // empty')
+          fi
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          first=false
+          if [[ "$WANT_FIRST" == true ]]; then
+            first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52890456052/artifacts" \
+              --jq 'any(.artifacts[]; .name == "MapleMonoCompact-V8-Test1" and .expired == false)')
+            if [[ "$first" == true ]]; then
+              first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52898876541/artifacts" \
+                --jq 'any(.artifacts[]; .name == "MapleMonoCompact-V8-Test2" and .expired == false)')
+            fi
+          fi
+          echo "COMPARE_FIRST=$first" >> "$GITHUB_ENV"
+          echo "Selected trial run $run, compare first trial: $first"
+
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test1
-          run-id: ${{ inputs.run || '52890456052' }}
+          name: MapleMonoCompact-V8-Test3
+          run-id: ${{ steps.builds.outputs.run }}
           github-token: ${{ github.token }}
           path: trial
       - uses: astral-sh/setup-uv@v7
-      - name: Verify the two builds and install on the temporary runner
+      - uses: actions/download-artifact@v7
+        if: env.COMPARE_FIRST == 'true'
+        with:
+          name: MapleMonoCompact-V8-Test1
+          run-id: 52890456052
+          github-token: ${{ github.token }}
+          path: first
+      - uses: actions/download-artifact@v7
+        if: env.COMPARE_FIRST == 'true'
+        with:
+          name: MapleMonoCompact-V8-Test2
+          run-id: 52898876541
+          github-token: ${{ github.token }}
+          path: second
+      - name: Verify the builds and install on the temporary runner
         run: |
           (cd trial && shasum -a 256 -c SHA256SUMS)
           uv run --no-project --python 3.13 python -m personal.reference
           mkdir -p ~/Library/Fonts
           cp fonts/personal-work/v7-*.ttf trial/MapleMonoCompactV8*.ttf ~/Library/Fonts/
+          if [[ "$COMPARE_FIRST" == true ]]; then
+            (cd first && shasum -a 256 -c SHA256SUMS)
+            (cd second && shasum -a 256 -c SHA256SUMS)
+            uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/reference_face.py
+          fi
           mkdir -p result
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
@@ -64,6 +112,13 @@ jobs:
             wait "$pid" || true
           done
           for size in 16 22; do
+            if [[ "$COMPARE_FIRST" == true ]]; then
+              grep -F 'second 定 Maple Mono Compact Second L300 C300 bold normal' "result/$size/metrics.txt"
+              grep -F 'first 定 Maple Mono Compact First L300 C300 bold normal' "result/$size/metrics.txt"
+              grep -F 'v8 定 Maple Mono Compact V8 L300 C300 bold normal' "result/$size/metrics.txt"
+              grep -F 'v8 Theorem Maple Mono Compact V8 L300 C300 bold normal' "result/$size/metrics.txt"
+              grep -F 'v8 Proof Maple Mono Compact V8 L300 C300 bold italic' "result/$size/metrics.txt"
+            fi
             grep -F 'system 数 Hiragino Sans GB' "result/$size/metrics.txt"
             grep -F 'system 定 Hiragino Sans GB' "result/$size/metrics.txt"
             grep -F 'system L Menlo' "result/$size/metrics.txt"
