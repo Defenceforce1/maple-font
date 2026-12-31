@@ -68,5 +68,10 @@
     ],
     "latin": 1.045,
     "cjk": 1.082
+  },
+  "fit": {
+    "minimum_scale": 0.94,
+    "max_relative_height_error": 0.005,
+    "max_relative_width_error": 0.01
   }
 }

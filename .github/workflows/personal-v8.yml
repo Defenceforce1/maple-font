@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: compact-v8-calibrated-${{ github.ref }}
+  group: compact-v8-calibrated-t3-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -47,7 +47,7 @@ jobs:
         run: cd trial && sha256sum *.ttf > SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
-          name: MapleMonoCompact-V8-Test2
+          name: MapleMonoCompact-V8-Test3
           path: trial/
           retention-days: 7
           if-no-files-found: error
@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test2
+          name: MapleMonoCompact-V8-Test3
           path: trial
       - name: Verify the exact archive contents and linked Core Text faces
         run: |

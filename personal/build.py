@@ -63,9 +63,11 @@ def calibrate(font, report):
     shift = min(shift, max(0, int(918 - han["top"])))
     shift = max(shift, min(0, int(-270 - han["bottom"])))
     report.update(gaps=gaps, requested_shift=delta, applied_shift=shift)
-    # Limit optical fitting to two percent. Keep advances and the slant origin fixed.
-    sx = min(1.0, max(0.98, report["han"]["v7"]["width"] / han["width"]))
-    sy = min(1.0, max(0.98, report["han"]["v7"]["height"] / han["height"]))
+    # Fit the outline, not the advance. Match the median Han box around
+    # its ink center, keeping the baseline and the 2:1 grid unchanged.
+    floor = PROFILE["fit"]["minimum_scale"]
+    sx = min(1.0, max(floor, report["han"]["v7"]["width"] / han["width"]))
+    sy = min(1.0, max(floor, report["han"]["v7"]["height"] / han["height"]))
     report.update(scale_x=sx, scale_y=sy)
     pivot = han["center"]
     names = {name for cp,name in font.getBestCmap().items()
@@ -106,6 +108,10 @@ def verify(path, style, old, report):
         assert set(range(0x239b,0x23b4)) <= cm.keys()
         final_han = measure(f, HAN)
         report["final_han"] = final_han
+        for axis in ("width", "height"):
+            relative_error = final_han[axis] / report["han"]["v7"][axis] - 1
+            print("Han size", style, axis, final_han[axis], "vs V7", relative_error)
+            assert abs(relative_error) <= PROFILE["fit"][f"max_relative_{axis}_error"]
         report["han"]["area_ratio"] = round(final_han["mean_area"]/report["han"]["v7"]["mean_area"], 5)
         final_gap = final_han["center"] - measure(f, LATIN)["center"]
         report["final_gap"] = round(final_gap, 3)
@@ -174,7 +180,7 @@ def build(cfg):
     for name in ("OFL.txt", "AUTHORS.txt", "personal/calibration.json", "config.json"):
         shutil.copy(name, DEST)
     (DEST / "metrics.json").write_text(json.dumps(
-        dict(commit=os.getenv("GITHUB_SHA"), faces=results, trial=2,
+        dict(commit=os.getenv("GITHUB_SHA"), faces=results, trial=3,
              weight_search=weights, contrast=check_contrast(results)), indent=2, ensure_ascii=False)+"\n")
 
 

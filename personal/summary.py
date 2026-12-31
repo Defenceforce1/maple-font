@@ -6,9 +6,9 @@ from pathlib import Path
 
 def summarize(faces):
     weights = faces["Bold"]["outline_weights"]
-    lines = ["## Maple Mono Compact V8 · Test 2", "",
+    lines = ["## Maple Mono Compact V8 · Test 3", "",
              f"Bold and Bold Italic use Latin {weights['latin']} and CJK {weights['cjk']}.",
-             "Regular and Italic remain at 300. Style registration stays at 400/700.", "",
+             "Regular and Italic remain at 300. Han height and width follow V7. Style registration stays at 400/700.", "",
              "All distances in design units at 1000 UPM. Area ratios use V7 as 1.00.",
              "", "|Style|Han sample|V7 gap|V8 gap before|Y shift|V8 gap after|Latin area|Han area|Added|Missing|",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
