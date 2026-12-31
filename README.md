@@ -1,3 +1,5 @@
+> **[Maple Mono Compact V8 R1](https://github.com/Defenceforce1/maple-font/releases/tag/personal-v8.0-r1)** · [Design decisions, settings and installation](PERSONAL-BUILDS.md)
+
 ![Cover](./resources/header.png)
 
 <p align="center">

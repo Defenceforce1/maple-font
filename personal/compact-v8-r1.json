@@ -1,0 +1,114 @@
+{
+  "tag": "personal-v8.0-r1",
+  "family": "Maple Mono Compact V8",
+  "font_version": "8.005",
+  "accepted": "Test 9",
+  "primary_emacs_pt": 26,
+  "upstream": {
+    "repository": "subframe7536/maple-font",
+    "tag": "v8.0",
+    "commit": "ae22cb02ccee8e92d97ee533d23f37ae7f3e9c2e"
+  },
+  "baseline": {
+    "repository": "Defenceforce1/maple-font",
+    "tag": "personal-compact-l300-c300-b525-x108-103-line090-38497360671",
+    "commit": "86323958f52ea59775999440e3a6f01015fc9f93",
+    "archive": "MapleMonoCompactL300C300NormalNLNR-CN-unhinted.zip",
+    "sha256": "e880dcc1ca8ed234d277dda6a6c572c5cb5d348c32d25ad8c63217e8b6397f65"
+  },
+  "layout": {
+    "units_per_em": 1000,
+    "latin_advance": 550,
+    "cjk_advance": 1100,
+    "hhea_ascent": 918,
+    "hhea_descent": -270,
+    "line_height_factor": 0.9,
+    "line_gap": 0
+  },
+  "outline_weights": {
+    "latin_letters": {
+      "regular": 300,
+      "bold": 550,
+      "bold_glyphs_per_face": 392
+    },
+    "han": {
+      "regular": 266,
+      "bold": 496,
+      "glyphs_per_face": 27612
+    }
+  },
+  "registered_weights": {
+    "Regular": 400,
+    "Italic": 400,
+    "Bold": 700,
+    "BoldItalic": 700
+  },
+  "max_initial_ink_scale_x": {
+    "latin": 1.08,
+    "cjk": 1.03
+  },
+  "han_after_test7": {
+    "pivot_y": 380,
+    "scale_y": 1.01,
+    "shift_y": -3,
+    "scale_x": 1
+  },
+  "candidate": {
+    "commit": "36167df4e6553a85d975f722f54fbb85db96356a",
+    "run": 52947813945,
+    "sha256": {
+      "MapleMonoCompactV8Test9-Bold.ttf": "dbe68698f2968840af86f0b7ad45e9155a3a4ab5410e679fe622883cfacaaca6",
+      "MapleMonoCompactV8Test9-BoldItalic.ttf": "317859deeca2f5e897e69e90c41ac5300a4904f1e12330395fbd19105684a2b4",
+      "MapleMonoCompactV8Test9-Italic.ttf": "55a5cbb3cd375b32f4ea3af1dbdfd0b48717bfa05142867094368d2eb6c3d5e7",
+      "MapleMonoCompactV8Test9-Regular.ttf": "c009f7ba20b98df50bb77f59ee2aac454f6f086eaf4cb4b47af2f9c97c5ea726"
+    }
+  },
+  "specimen": {
+    "commit": "90e2fa0dedc9b05b61bc4e57a750cd9f021b97cb",
+    "run": 52949078315,
+    "sha256": "ec1ca2a5af2b598c6442fdf094b46e7332dc0e81fb1b027b5836b95ca51868c3"
+  },
+  "test3_frame": {
+    "commit": "06377d505c93b03961079bd6ef78adc8d2c9c121",
+    "frame_axes": {
+      "regular": [
+        300,
+        300
+      ],
+      "bold": [
+        580,
+        610
+      ]
+    },
+    "columns": [
+      "sx",
+      "sy",
+      "pivot_y",
+      "shift_y"
+    ],
+    "Regular": [
+      0.9763765534225013,
+      0.9523626492169188,
+      375.216,
+      7
+    ],
+    "Italic": [
+      1,
+      0.9523626492169188,
+      375.213,
+      7
+    ],
+    "Bold": [
+      0.9740317315594553,
+      0.9491603779718016,
+      374.859,
+      8
+    ],
+    "BoldItalic": [
+      0.9988615222280843,
+      0.9491603779718016,
+      374.865,
+      8
+    ]
+  }
+}

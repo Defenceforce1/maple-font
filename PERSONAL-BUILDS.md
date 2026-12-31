@@ -1,122 +1,105 @@
-# Maple Mono Compact V8
+# Maple Mono Compact V8 R1
 
-This branch starts at [Maple Mono v8.0](https://github.com/subframe7536/maple-font/releases/tag/v8.0).
-[Compact V8 test](https://github.com/Defenceforce1/maple-font/actions/workflows/personal-v8.yml?query=branch%3Apersonal-v8)
-creates a trial archive on eligible pushes. Open a successful run and download
-**MapleMonoCompact-V8-Test1** under Artifacts. Check the commit in `metrics.json`
-to distinguish runs. This workflow does not publish releases or change V7.
+[Download R1](https://github.com/Defenceforce1/maple-font/releases/tag/personal-v8.0-r1) · [Final settings and input hashes](https://github.com/Defenceforce1/maple-font/blob/personal-v8.0-r1/personal/compact-v8-r1.json) · [V7 reference](https://github.com/Defenceforce1/maple-font/releases/tag/personal-compact-l300-c300-b525-x108-103-line090-38497360671)
 
-The [build workflow](.github/workflows/personal-v8.yml) copies
-[the V8 preset](personal/upstream.json) into the runner's checkout, compiles
-the narrow Latin masters and resolves the CN variable pair. The personal
-builder reads [calibration.json](personal/calibration.json), samples both
-axes, applies the V7 profile and compares the four merged faces with V7.
-It translates Han and kana vertically by the nearest integer correction to
-the centroid gap, capped at 20 units and limited by sampled vertical clearance.
-Han and kana ink can shrink by up to 2% per axis to approach V7 median bounds. Advance widths are unchanged. The V8 cv95 feature restores full-width Roman numerals. The macOS job
-checks family selection and compares installed reference faces separately.
-Missing system faces are recorded as skipped. No Apple outlines are packaged.
+**Test 9 was accepted on 2026-12-31.** Install all four unhinted TTFs and choose
+`Maple Mono Compact V8`. In graphical Emacs, use `(set-frame-font "Maple Mono Compact V8-26")`.
+V7 and the trial families have distinct names. R1 keeps the approved outlines,
+advances, spacing, layout features and style links. Only the name records and
+the required whole-file checksum change.
 
-The trial ZIP contains four TTFs, SHA256SUMS, licensing, inputs and reports.
-Check the files with `shasum -a 256 -c SHA256SUMS` inside the extracted folder.
-The summary uses the pre-shift measurements and the measured final gap.
-Nine known V7 omissions are restored from matching flattened faces. Further coverage loss fails the build.
+## What determined the choice
 
-[Test 1 results and download](documentation/compact-v8-test1.md)
+1. **Han shape and strokes.** Compare the visible body, counters and horizontal
+   and vertical strokes. V7 has projecting stroke ends. A rounded V8 glyph can
+   look flatter at the same bounding-box height. Compare the body without those
+   tips as a visual check. Preserve all strokes in the font. Uniform scaling in
+   Test 5 did not give the desired proportions. Use one fitting rule across Han.
+2. **Spacing.** Keep the V7 two-column grid and compare the actual white space
+   between adjacent characters. Check full-width punctuation, parentheses,
+   digits and formulas in continuous text without added spaces.
+3. **Mixed text.** Compare Han with capitals as well as lowercase text. Check
+   the relative ink centers, the dollar sign and the contrast from regular to
+   bold in both scripts. Use 26 pt in graphical macOS Emacs as the primary
+   reading size. Check 16, 22, 32 and 40 pt for size-dependent effects.
 
-## Reference builds
+## Final settings
 
-Use [the V7 L300 C300 release](https://github.com/Defenceforce1/maple-font/releases/tag/personal-compact-l300-c300-b525-x108-103-line090-38497360671)
-as the main visual reference. The [V7 index](https://github.com/Defenceforce1/maple-font/blob/v7/PERSONAL-BUILDS.md)
-also contains trials with different settings. Download the ZIP and its matching SHA-256
-file from the pinned release. Check the ZIP against both the supplied digest and the
-digest recorded in the calibration file. A filename alone cannot identify a build.
-The V7 branch can advance independently of the release commit.
+| Setting | Regular and Italic | Bold and Bold Italic |
+| --- | ---: | ---: |
+| Latin letter axis | 300 | 550 |
+| Han axis | 266 | 496 |
+| OS/2 style weight | 400 | 700 |
+| Advance, Latin / full-width Han | 550 / 1100 | 550 / 1100 |
+| Units per em | 1000 | 1000 |
+| Ascent / descent / line gap | 918 / −270 / 0 | 918 / −270 / 0 |
 
-| Reference | What to compare |
-| --- | --- |
-| Compact V7 | Column alignment, line spacing, apparent size, stroke density, punctuation and all four linked styles |
-| Menlo | Latin x-height, capitals, digits, operators, counters and spacing within a cell |
-| Hiragino Sans GB W3 and W6 | Upright Chinese regular and bold reference samples, including stroke density, vertical position and interior whitespace |
+- The base is Maple Mono v8.0, personal font version 8.005, Narrow, CN with
+  kana, line-height factor 0.90. No coding ligatures, Nerd Font icons or
+  hinting. The initial horizontal ink expansion is bounded at 1.08 for Latin
+  and 1.03 for CJK. These are caps before fitting, not final width multipliers.
+- Keep Test 3's fitted ink boxes. Test 7 fits Han at 266 / 496 to those boxes.
+  For all 27,612 targeted Han glyphs per face, Test 8 keeps x and applies
+  `y = otRound(380 + 1.01 * (y - 380) - 3)` to Test 7 coordinates, with
+  positive y upward. Test 9 preserves that result. The JSON file records the
+  earlier dimensions and origins separately from the accepted weights.
+- Test 9 changes the 392 eligible Latin letters per bold face from 535 to 550.
+  The change includes Bold Italic. Digits, punctuation, math symbols and
+  all other glyphs keep their Test 8 designs. The registered weights select
+  styles in applications and are independent of the sampled outline weights.
 
-W3 and W6 are comparison faces. Their names do not specify axis coordinates for
-WenYuan Rounded SC 1.110. Keep the Maple Latin and WenYuan Chinese outlines.
-Use V7 for Chinese italics. Compare system fonts only when the exact face is
-available. Verify the resolved family, style and glyph coverage to detect fallback.
-Record the OS and face versions. Never commit, cache or redistribute Apple font files.
+## Reading check
 
-## Layout and tuning
+[26 pt comparison run](https://github.com/Defenceforce1/maple-font/actions/runs/52949078315) · [Accepted font build](https://github.com/Defenceforce1/maple-font/actions/runs/52947813945)
 
-- Keep 550 and 1100 unit advances at 1000 units per em, with zero advance for
-  combining marks where appropriate. Start with line height 0.90 and preserve
-  V7 hhea ascent 918 and descent -270. Check actual line spacing in Emacs.
-- Start at 300 and 525 for Latin and Chinese independently. These are intended
-  Maple-axis sample locations. Check the mapping to the Chinese source masters.
-  Keep the upstream weight map strictly increasing. Sample outlines before
-  registering Regular and Italic at 400 and Bold and Bold Italic at 700.
-- Limit horizontal ink expansion to 8% for Latin and 3% for CJK initially.
-  Preserve existing overhangs, mark positioning and box drawing. Prevent new
-  collisions. Protect multi-line mathematical components from broken joins.
-- Compare the final merged faces after narrowing and feature freezing. Keep the
-  V7 grid when reference metrics disagree. Adjust optical size, vertical offset
-  and weight separately. Record the measurements and reason for each change.
-  Keep initial and accepted settings distinct.
+In GNU Emacs 31.1 on macOS, one Latin cell measured 14 px, a Han cell 28 px
+and the line height 31 px at 26 pt. The sample included H国H, O圆O, 田ABC目,
+PDE与ODE, $f(x)=x^2$, 定理(Theorem) and 证明(Proof). At a 20% ink threshold,
+国 and 圆 measured 23 px high, H and O 21 px, and the dollar sign 25 px.
+田, 目 and 日 were 22 px against 23 px in V7. A further global height increase
+would also stretch the already well-matched characters.
 
-### Measuring Chinese alignment
+| Comparison | V7 | Test 8 | Test 9 |
+| --- | ---: | ---: | ---: |
+| Mean filled area of bold Han / mean filled area of bold capitals | 2.3175 | 2.3510 | 2.3204 |
+| Screen ink increase from regular to bold for PDE and ODE at 26 pt | 24.5% | 23.9% | 25.4% |
 
-Adapt the [Yinshui method, section 3.3](https://mirrors.ctan.org/fonts/yinshui/yinshui.pdf).
-Measure the 3,755 GB 2312 level-one characters from B0A1 through D7F9 in row
-order (columns A1 through FE, ending at F9 in the last row). Check for duplicates
-and report missing characters per face. Compare the same set of supported
-characters across faces and flag incomplete samples.
+The area ratio uses 3,755 GB 2312 level-one Han and A–Z measured from the
+outlines. The second row uses summed pixel darkness in the Emacs specimen.
+Test 8 is closer for some isolated English words. Test 9 restores the
+overall Han-to-capital balance to within about 0.12% of V7 and gives capital
+abbreviations adequate emphasis. The slightly stronger Proof was accepted.
+No separate rules for individual Han or point sizes are needed.
 
-1. Normalize outlines to 1000 units per em and use a common baseline, positive
-   upwards. Compute the vertical centroid of the filled area of each character,
-   excluding counters. Average character centroids with equal weight.
-2. Report mean centroid, median ink width and height, and ink area relative to
-   the cell. Include outliers and the gap between Chinese and Latin centroids.
-   Compare this gap with V7. Chinese and Latin need not have identical centers.
-3. Use the V7 minus V8 centroid difference as an initial shift estimate after
-   scaling. Compare regular and bold separately. Review kana, punctuation,
-   accents, descenders and adjacent lines before accepting any shift.
-4. Check a fixed mixed-language sample at the same point size, display scale
-   and rendering settings. Record missing reference faces as skipped.
+## Verification and source
 
-```text
-数学研究 Linear estimates 0O 1Il | Hx ag fj MW
-中文(English), 中文（English）。「注」——例…… ① Ⅻ ⓐ
-α β λ ω ∇ ∂ ∫ ∑ ∞ ≤ ≥ ≠ → ⇒   x_i := a_i + b_i
+Run `shasum -a 256 -c MapleMonoCompactV8-R1.sha256` next to the downloaded ZIP.
+After extraction run `shasum -a 256 -c SHA256SUMS` in the font folder.
+The release report includes the tested commit, face digests, coverage,
+macOS reference measurements and actual Emacs font selection.
+The release screenshot shows R1, Test 9 and V7 from top to bottom.
+
+The source stages run in order from the repository root in a clean checkout
+of tag `personal-v8.0-r1`. The intermediate directories are disposable.
+Use the release ZIP for the exact accepted files. New builds can differ in
+timestamps. The promotion check requires byte-identical input hashes.
+
+```sh
+export MAPLE_NO_NATIVE=1
+uv sync --locked --python 3.13
+cp personal/upstream.json config.json
+uv run python -m personal.reference
+uv run build.py --normal --no-liga --no-nf --no-hinted --format variable
+uv run python -m personal.build
+mv trial test3
+uv run python -m personal.test7
+mv trial test7
+uv run python -m personal.test8
+mv trial test8
+uv run python -m personal.test9
 ```
 
-Compare the advances of enclosed characters and Roman numerals with V7 before
-choosing cv95. Check glyphs added in V8 independently of the V7 coverage test.
-
-## GitHub build and storage plan
-
-| Location | Contents |
-| --- | --- |
-| Git, branch `personal-v8` | Configuration, scripts, tests, this guide, compact metrics and an index of accepted builds |
-| GitHub Actions on Ubuntu | Build from a pinned revision with uv and the upstream lockfile. Set `MAPLE_NO_NATIVE=1` for the first comparison. Use temporary directories for downloaded fonts, intermediates and test installations. |
-| GitHub Actions on macOS | Check Core Text style selection and measure available reference faces. Report missing faces explicitly. |
-| Actions artifacts | Trial packages, checksums and detailed comparison reports. Start with seven days of retention. |
-| GitHub Releases | Selected builds only. Attach the four-face ZIP, SHA-256 and a concise report with the source commit, inputs and accepted settings. |
-| Local Mac | Keep installed fonts and only the candidate needed for visual acceptance. No permanent checkout, Python environment, Rust toolchain or build archive is required. |
-
-Follow the [V7 workflow](https://github.com/Defenceforce1/maple-font/blob/v7/.github/workflows/personal-300.yml)
-for build and test separation. Limit automatic V8 builds to relevant changes on
-`personal-v8`. Documentation alone should not trigger compilation. Use branch
-push triggers for V8 and enable manual runs from the default branch.
-Keep write permissions confined to an explicit release job. Pin every release
-tag to the tested commit. Use `personal-v8.0-test.N` for selected prereleases
-and `personal-v8.0-rN` for accepted revisions. Use `personal-v8` as the
-default development branch. Keep V7 as the latest stable download during
-evaluation and maintain a separate V8 index.
-
-## Acceptance checklist
-
-- [ ] Four linked static unhinted CN TTFs with distinct V8 family and PostScript names, installable alongside V7.
-- [ ] Verify actual sampled outlines, OS/2 weights, style bits and Core Text matching for all four faces.
-- [ ] Check the 2:1 grid, vertical metrics, punctuation widths, tabular alignment and mixed Chinese and Latin line spacing.
-- [ ] Compare V7 coverage, kana and language metadata, supplementary characters, Greek letters and mathematical components.
-- [ ] Exclude Nerd Font icons, private-use code points, U+FB00 through U+FB06 and non-mark ligatures. Test combining marks and programming sequences with HarfBuzz.
-- [ ] Record the V7 comparison, available Menlo and Hiragino measurements, and any skipped checks. Confirm final rendering in macOS Emacs before promotion.
+For promotion, place the exact approved Test 9 TTFs in `candidate/` and run
+`uv run python -m personal.release_r1`. The release step checks the original
+hashes, compares every non-naming table, checks legacy coverage and verifies
+HarfBuzz shaping. Only the release ZIP and its checksum are needed to install.
