@@ -27,7 +27,7 @@ jobs:
           unzip -q MapleMonoCompactV8-R1.zip -d published
           (cd published && sha256sum -c SHA256SUMS)
           mkdir candidate
-          uv run --no-project --python 3.13 --with fonttools==4.63.0 python - <<'PY'
+          uv run --locked --no-dev --python 3.13 python - <<'PY'
           import hashlib
           import json
           from pathlib import Path
