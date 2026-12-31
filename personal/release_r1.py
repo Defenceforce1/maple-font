@@ -39,7 +39,7 @@ def check_shaping(path):
 def verify(source, target, style):
     with load_font(source) as old, load_font(target) as font:
         assert set(old.reader.keys()) == set(font.reader.keys())
-        for tag in old.reader.keys():
+        for tag in sorted(old.reader.keys()):
             if tag != "name":
                 a, b = old.reader[tag], font.reader[tag]
                 if tag == "head":
@@ -83,7 +83,11 @@ def verify(source, target, style):
         assert set(range(0x239B, 0x23B4)) <= cm.keys()
         assert font["hmtx"][cm[0x216B]][0] == 1100
         check_shaping(target)
-        return dict(glyphs=font["maxp"].numGlyphs, codepoints=len(cm), audit=stats)
+        return {
+            "glyphs": font["maxp"].numGlyphs,
+            "codepoints": len(cm),
+            "audit": stats,
+        }
 
 
 def promote(style):
