@@ -1,14 +1,50 @@
-name: Compact Test 6 vs Test 3, Test 4 and V7 in Emacs
+name: Compact Test 7 vs Test 3 and V7 in Emacs
 on:
   push:
-    branches: [personal-v8-test6]
-    paths: ['compact-emacs/**', '.github/workflows/compact-emacs.yml']
+    branches: [personal-v8-test7]
+    paths: ['personal/**', 'compact-emacs/**', '.github/workflows/compact-emacs.yml']
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MAPLE_NO_NATIVE: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: MapleMonoCompact-V8-Test3
+          run-id: 52899156969
+          github-token: ${{ github.token }}
+          path: test3
+      - run: cd test3 && shasum -a 256 -c SHA256SUMS
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --no-dev --python 3.13
+      - name: Fetch and verify the V7 reference
+        run: |
+          uv run --no-sync python -m personal.reference
+      - name: Match Han strokes to V7 inside the original Test 3 boxes
+        run: |
+          cp personal/upstream.json config.json
+          uv run --no-sync python -m personal.test7
+      - name: Checksum candidate files
+        run: cd trial && sha256sum *.ttf > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MapleMonoCompact-V8-Test7
+          path: trial/
+          retention-days: 7
+          if-no-files-found: error
+
   specimen:
+    needs: build
     runs-on: macos-latest
     timeout-minutes: 40
     env:
@@ -26,29 +62,19 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test4
-          run-id: 52923537156
-          github-token: ${{ github.token }}
-          path: test4
-      - run: cd test4 && shasum -a 256 -c SHA256SUMS
-      - name: Make the four faces from the checked Test 3 archive
+          name: MapleMonoCompact-V8-Test7
+          path: trial
+      - name: Verify the font archives and Core Text styles
         run: |
           (cd test3 && shasum -a 256 -c SHA256SUMS)
-          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.test6
-          (cd trial && shasum -a 256 *.ttf > SHA256SUMS)
-          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test6.m -o "$RUNNER_TEMP/check-fonts"
+          (cd trial && shasum -a 256 -c SHA256SUMS)
+          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test7.m -o "$RUNNER_TEMP/check-fonts"
           "$RUNNER_TEMP/check-fonts" trial/*.ttf
-      - uses: actions/upload-artifact@v6
-        with:
-          name: MapleMonoCompact-V8-Test6
-          path: trial/
-          retention-days: 7
-          if-no-files-found: error
       - name: Verify the V7 reference and compare both families
         run: |
           uv run --no-project --python 3.13 python -m personal.reference
           mkdir -p ~/Library/Fonts result
-          cp fonts/personal-work/v7-*.ttf test3/*.ttf test4/*.ttf trial/*.ttf ~/Library/Fonts/
+          cp fonts/personal-work/v7-*.ttf trial/*.ttf test3/*.ttf ~/Library/Fonts/
           cp trial/metrics.json result/
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
@@ -80,7 +106,7 @@ jobs:
             wait "$pid" || true
           done
           for size in 16 22 40; do
-            for version in 't6:V8 Test 6' 't4:V8 Test 4' 't3:V8 L300 C300' 'v7:L300 C300 Normal NL NR CN'; do
+            for version in 't7:V8 Test 7' 't3:V8 L300 C300' 'v7:L300 C300 Normal NL NR CN'; do
               id=${version%%:*}
               family="Maple Mono Compact ${version#*:}"
               for c in 数 国 H L; do
@@ -93,7 +119,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Test6-Comparison
+          name: Emacs-Test7-Comparison
           path: result
           retention-days: 7
           if-no-files-found: warn
