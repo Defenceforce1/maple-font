@@ -1,7 +1,7 @@
-name: Compact Test 8 vs Test 7 and V7 in Emacs
+name: Compact Test 9 vs Test 8 and V7 in Emacs
 on:
   push:
-    branches: [personal-v8-test8]
+    branches: [personal-v8-test9]
     paths: ['personal/**', 'compact-emacs/**', '.github/workflows/compact-emacs.yml']
   workflow_dispatch:
 permissions:
@@ -20,23 +20,23 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test7
-          run-id: 52931478916
+          name: MapleMonoCompact-V8-Test8
+          run-id: 52942324933
           github-token: ${{ github.token }}
-          path: test7
-      - run: cd test7 && shasum -a 256 -c SHA256SUMS
+          path: test8
+      - run: cd test8 && shasum -a 256 -c SHA256SUMS
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --no-dev --python 3.13
-      - name: Build Latin sources and apply the uniform Han transform
+      - name: Sample Latin bold at 550 and verify all other Test 8 outlines
         run: |
           cp personal/upstream.json config.json
           uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable
-          uv run --no-sync python -m personal.test8
+          uv run --no-sync python -m personal.test9
       - name: Checksum candidate files
         run: cd trial && sha256sum *.ttf > SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
-          name: MapleMonoCompact-V8-Test8
+          name: MapleMonoCompact-V8-Test9
           path: trial/
           retention-days: 7
           if-no-files-found: error
@@ -53,26 +53,26 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test7
-          run-id: 52931478916
+          name: MapleMonoCompact-V8-Test8
+          run-id: 52942324933
           github-token: ${{ github.token }}
-          path: test7
+          path: test8
       - uses: astral-sh/setup-uv@v7
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test8
+          name: MapleMonoCompact-V8-Test9
           path: trial
       - name: Verify the font archives and Core Text styles
         run: |
-          (cd test7 && shasum -a 256 -c SHA256SUMS)
+          (cd test8 && shasum -a 256 -c SHA256SUMS)
           (cd trial && shasum -a 256 -c SHA256SUMS)
-          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test8.m -o "$RUNNER_TEMP/check-fonts"
+          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test9.m -o "$RUNNER_TEMP/check-fonts"
           "$RUNNER_TEMP/check-fonts" trial/*.ttf
       - name: Verify the V7 reference and compare both families
         run: |
           uv run --no-project --python 3.13 python -m personal.reference
           mkdir -p ~/Library/Fonts result
-          cp fonts/personal-work/v7-*.ttf trial/*.ttf test7/*.ttf ~/Library/Fonts/
+          cp fonts/personal-work/v7-*.ttf trial/*.ttf test8/*.ttf ~/Library/Fonts/
           cp trial/metrics.json result/
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p result
           clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          for size in 16 22 40; do
+          for size in 16 22 32 40; do
             export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
             mkdir -p "$SPECIMEN_DIR"
             /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
@@ -103,8 +103,8 @@ jobs:
             kill "$pid" || true
             wait "$pid" || true
           done
-          for size in 16 22 40; do
-            for version in 't8:V8 Test 8' 't7:V8 Test 7' 'v7:L300 C300 Normal NL NR CN'; do
+          for size in 16 22 32 40; do
+            for version in 't9:V8 Test 9' 't8:V8 Test 8' 'v7:L300 C300 Normal NL NR CN'; do
               id=${version%%:*}
               family="Maple Mono Compact ${version#*:}"
               for c in 数 国 H L; do
@@ -118,7 +118,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Test8-Comparison
+          name: Emacs-Test9-Comparison
           path: result
           retention-days: 7
           if-no-files-found: warn

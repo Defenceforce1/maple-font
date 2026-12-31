@@ -26,11 +26,11 @@ def y8(y):
     return otRound(PIVOT + SCALE * (y - PIVOT) + SHIFT)
 
 
-def set_letters(font, core, style):
+def set_letters(font, core, style, weight=BOLD):
     # Reuse the narrow, feature-frozen V8 source. Keep all other codepoints
     # (including math, numbers and punctuation) in the original Test 7 font.
-    source = Path(f"Latin535-{style}.ttf")
-    instance(core, BOLD, source)
+    source = Path(f"Latin{weight}-{style}.ttf")
+    instance(core, weight, source)
     changed = set()
     with TTFont(source) as latin:
         assert latin["head"].unitsPerEm == font["head"].unitsPerEm == 1000
@@ -71,7 +71,7 @@ def set_letters(font, core, style):
             changed.add(name)
     assert all(dest[ord(c)] in changed for c in string.ascii_letters)
     for tag in ("lwgt", "owgt"):
-        font["meta"].data[tag] = str(BOLD).encode()
+        font["meta"].data[tag] = str(weight).encode()
     return changed
 
 
