@@ -1,8 +1,9 @@
-name: Check R1 recovery and retire temporary V8 packages
+name: Verify Compact V8 R1
 on:
+  workflow_dispatch:
   push:
     branches: [personal-v8]
-    paths: ['.github/workflows/compact-r1.yml']
+    paths: ['.github/workflows/compact-r1.yml', 'personal/compact-v8-r1.json', 'personal/release_r1.py']
 permissions:
   contents: read
 
@@ -54,56 +55,6 @@ jobs:
               print(name, actual)
               assert actual == digest
           PY
-
-  cleanup:
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Remove only the pinned temporary V8 build artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          while read -r id run name; do
-            ref="repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
-            actual=$(gh api "$ref" --jq '[.workflow_run.id,.name] | join(" ")')
-            test "$actual" = "$run $name"
-            gh api -X DELETE "$ref"
-            echo "Removed $id $name"
-          done <<'PACKAGES'
-          18324616950 52952896509 compact-r1-verified
-          18323859404 52951778501 compact-r1-verified
-          18323679666 52952896509 compact-r1-macos
-          18323141872 52947813945 Emacs-Test9-Comparison
-          18322812672 52949078315 MapleMonoCompact-V8-Test9
-          18322798293 52948962902 Emacs-Test9-Comparison-26pt
-          18322614721 52948962902 MapleMonoCompact-V8-Test9
-          18322424431 52949078315 Emacs-Test9-Comparison-26pt
-          18321494378 52947813945 MapleMonoCompact-V8-Test9
-          18320901584 52942324933 Emacs-Test8-Comparison
-          18319419365 52942324933 MapleMonoCompact-V8-Test8
-          18315872859 52931478916 MapleMonoCompact-V8-Test7
-          18315639913 52931478916 Emacs-Test7-Comparison
-          18315011655 52929033253 MapleMonoCompact-V8-Test6
-          18314947978 52929033253 Emacs-Test6-Comparison
-          18313866975 52925812004 MapleMonoCompact-V8-Test5
-          18313393906 52925812004 Emacs-Test5-Comparison
-          18313200300 52923537156 MapleMonoCompact-V8-Test4
-          18312099600 52923537156 Emacs-Test4-vs-V7
-          18303446636 52899575471 Emacs-Compact
-          18303431045 52899156969 Compact-V8-macOS-metrics
-          18303215588 52899156969 MapleMonoCompact-V8-Test3
-          18302717198 52898876541 Compact-V8-macOS-metrics
-          18302449187 52898876541 MapleMonoCompact-V8-Test2
-          18302022024 52897654510 Emacs-Compact
-          18301457307 52895392836 Emacs-Compact
-          18301312247 52896421807 Emacs-Compact
-          18300591991 52890456052 Compact-V8-macOS-metrics
-          18299421368 52889738546 Compact-V8-macOS-metrics
-          18298821701 52889462262 MapleMonoCompact-V8-Test1
-          18298564927 52889738546 MapleMonoCompact-V8-Test1
-          18298279269 52890456052 MapleMonoCompact-V8-Test1
-          PACKAGES
+          uv run --locked --no-dev --python 3.13 python -m personal.reference
+          uv run --locked --no-dev --python 3.13 python -m personal.release_r1
+          (cd release && sha256sum -c ../published/SHA256SUMS)

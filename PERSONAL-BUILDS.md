@@ -73,6 +73,14 @@ No separate rules for individual Han or point sizes are needed.
 
 ## Verification and source
 
+The [read-only verification workflow](.github/workflows/compact-r1.yml)
+checks the published ZIP against the pinned tag and SHA-256 digest. It restores
+the original Test 9 names in a temporary directory, verifies all four original
+file hashes, repeats promotion and checks the R1 hashes again. No temporary
+Actions artifact is needed.
+
+[26 pt Emacs screenshot](https://github.com/Defenceforce1/maple-font/releases/download/personal-v8.0-r1/Emacs-Compact-V8-R1-26pt.png) · [Verification report](https://github.com/Defenceforce1/maple-font/releases/download/personal-v8.0-r1/MapleMonoCompactV8-R1-report.txt)
+
 Run `shasum -a 256 -c MapleMonoCompactV8-R1.sha256` next to the downloaded ZIP.
 After extraction run `shasum -a 256 -c SHA256SUMS` in the font folder.
 The release report includes the tested commit, face digests, coverage,
