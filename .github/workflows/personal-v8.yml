@@ -27,10 +27,10 @@ jobs:
       MAPLE_NO_NATIVE: '1'
       PYTHONUNBUFFERED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --no-dev --python 3.13
       - name: Fetch and verify the V7 reference
         run: |
@@ -40,3 +40,13 @@ jobs:
           cp personal/upstream.json config.json
           uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable --no-cn
           find fonts -name '*.ttf'
+      - name: Sample, merge and calibrate all four faces
+        run: uv run --no-sync python -m personal.build
+      - name: Checksum candidate files
+        run: cd trial && sha256sum *.ttf > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MapleMonoCompact-V8-Test1
+          path: trial/
+          retention-days: 7
+          if-no-files-found: error
