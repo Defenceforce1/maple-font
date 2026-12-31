@@ -1,7 +1,7 @@
-name: Compact Test 7 vs Test 3 and V7 in Emacs
+name: Compact Test 8 vs Test 7 and V7 in Emacs
 on:
   push:
-    branches: [personal-v8-test7]
+    branches: [personal-v8-test8]
     paths: ['personal/**', 'compact-emacs/**', '.github/workflows/compact-emacs.yml']
   workflow_dispatch:
 permissions:
@@ -20,25 +20,23 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test3
-          run-id: 52899156969
+          name: MapleMonoCompact-V8-Test7
+          run-id: 52931478916
           github-token: ${{ github.token }}
-          path: test3
-      - run: cd test3 && shasum -a 256 -c SHA256SUMS
+          path: test7
+      - run: cd test7 && shasum -a 256 -c SHA256SUMS
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --no-dev --python 3.13
-      - name: Fetch and verify the V7 reference
-        run: |
-          uv run --no-sync python -m personal.reference
-      - name: Match Han strokes to V7 inside the original Test 3 boxes
+      - name: Build Latin sources and apply the uniform Han transform
         run: |
           cp personal/upstream.json config.json
-          uv run --no-sync python -m personal.test7
+          uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable
+          uv run --no-sync python -m personal.test8
       - name: Checksum candidate files
         run: cd trial && sha256sum *.ttf > SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
-          name: MapleMonoCompact-V8-Test7
+          name: MapleMonoCompact-V8-Test8
           path: trial/
           retention-days: 7
           if-no-files-found: error
@@ -55,26 +53,26 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test3
-          run-id: 52899156969
+          name: MapleMonoCompact-V8-Test7
+          run-id: 52931478916
           github-token: ${{ github.token }}
-          path: test3
+          path: test7
       - uses: astral-sh/setup-uv@v7
       - uses: actions/download-artifact@v7
         with:
-          name: MapleMonoCompact-V8-Test7
+          name: MapleMonoCompact-V8-Test8
           path: trial
       - name: Verify the font archives and Core Text styles
         run: |
-          (cd test3 && shasum -a 256 -c SHA256SUMS)
+          (cd test7 && shasum -a 256 -c SHA256SUMS)
           (cd trial && shasum -a 256 -c SHA256SUMS)
-          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test7.m -o "$RUNNER_TEMP/check-fonts"
+          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test8.m -o "$RUNNER_TEMP/check-fonts"
           "$RUNNER_TEMP/check-fonts" trial/*.ttf
       - name: Verify the V7 reference and compare both families
         run: |
           uv run --no-project --python 3.13 python -m personal.reference
           mkdir -p ~/Library/Fonts result
-          cp fonts/personal-work/v7-*.ttf trial/*.ttf test3/*.ttf ~/Library/Fonts/
+          cp fonts/personal-work/v7-*.ttf trial/*.ttf test7/*.ttf ~/Library/Fonts/
           cp trial/metrics.json result/
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
@@ -106,20 +104,21 @@ jobs:
             wait "$pid" || true
           done
           for size in 16 22 40; do
-            for version in 't7:V8 Test 7' 't3:V8 L300 C300' 'v7:L300 C300 Normal NL NR CN'; do
+            for version in 't8:V8 Test 8' 't7:V8 Test 7' 'v7:L300 C300 Normal NL NR CN'; do
               id=${version%%:*}
               family="Maple Mono Compact ${version#*:}"
               for c in 数 国 H L; do
                 grep -F "$id $c $family regular normal" "result/$size/metrics.txt"
               done
               grep -F "$id 定 $family bold normal" "result/$size/metrics.txt"
+              if [[ "$size" != 40 ]]; then grep -F "$id Theorem $family bold normal" "result/$size/metrics.txt"; fi
               grep -F "$id Proof $family bold italic" "result/$size/metrics.txt"
             done
           done
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Test7-Comparison
+          name: Emacs-Test8-Comparison
           path: result
           retention-days: 7
           if-no-files-found: warn
