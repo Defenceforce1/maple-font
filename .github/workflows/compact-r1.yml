@@ -8,7 +8,9 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency: compact-v8-r1
+concurrency:
+  group: compact-v8-r1
+  cancel-in-progress: true
 
 jobs:
   package:
@@ -58,7 +60,7 @@ jobs:
 
   macos:
     needs: package
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       COMPACT_RELEASE: r1
