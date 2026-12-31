@@ -1,0 +1,66 @@
+name: Compact Emacs specimen
+on:
+  push:
+    branches: [personal-v8]
+    paths: ['compact-emacs/**', '.github/workflows/compact-emacs.yml']
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Compact V8 test run ID
+        required: true
+        default: '52890456052'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  specimen:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: MapleMonoCompact-V8-Test1
+          run-id: ${{ inputs.run || '52890456052' }}
+          github-token: ${{ github.token }}
+          path: trial
+      - uses: astral-sh/setup-uv@v7
+      - name: Verify the two builds and install on the temporary runner
+        run: |
+          (cd trial && shasum -a 256 -c SHA256SUMS)
+          uv run --no-project --python 3.13 python -m personal.reference
+          mkdir -p ~/Library/Fonts
+          cp fonts/personal-work/v7-*.ttf trial/MapleMonoCompactV8*.ttf ~/Library/Fonts/
+      - name: Set up graphical GNU Emacs
+        run: |
+          brew install --cask emacs-app
+          /Applications/Emacs.app/Contents/MacOS/Emacs --version
+      - name: Render only the Emacs specimen window
+        run: |
+          mkdir -p result
+          export SPECIMEN_DIR="$PWD/result"
+          clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
+          /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >result/emacs.log 2>&1 &
+          pid=$!
+          for i in {1..70}; do
+            if [[ -e result/ready || -e result/failed ]]; then break; fi
+            sleep 1
+          done
+          cat result/emacs.log
+          cat result/metrics.txt || true
+          test -e result/ready
+          sleep 2
+          wid=$("$RUNNER_TEMP/window")
+          test -n "$wid"
+          screencapture -x -o -l "$wid" result/Emacs-Compact.png
+          sips -g pixelWidth -g pixelHeight result/Emacs-Compact.png
+          kill "$pid" || true
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Emacs-Compact
+          path: result
+          retention-days: 7
+          if-no-files-found: warn
