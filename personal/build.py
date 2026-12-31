@@ -1,5 +1,5 @@
 """Build the four personal static faces from independent V8 Latin and CN axes."""
-import gc
+from concurrent.futures import ProcessPoolExecutor
 import json
 import os
 import shutil
@@ -7,7 +7,7 @@ from pathlib import Path
 from fontTools.misc.fixedTools import otRound
 import uharfbuzz as hb
 
-from personal.measure import HAN, compare
+from personal.measure import HAN, LATIN, compare, measure
 from personal.profile import apply_chinese_only_profile, audit_font, excluded_codepoint
 from personal.reference import PROFILE, WORK
 from scripts.font_ops.fonttools import load_font, instantiate_variable_font, save_font_atomic
@@ -29,7 +29,8 @@ def instance(source, weight, target):
         print("Sampling", source, weight, "range", axis.minValue, axis.defaultValue, axis.maxValue)
         with instantiate_variable_font(vf, {"wght": weight}, static=True) as font:
             assert "fvar" not in font
-            del font["STAT"]
+            if "STAT" in font:
+                del font["STAT"]
             save_font_atomic(font, target)
 
 
@@ -89,6 +90,10 @@ def verify(path, style, old, report):
         assert check["kana"] and not any(map(excluded_codepoint, cm))
         assert "Jpan" in str(f["meta"].data)
         assert set(range(0x239b,0x23b4)) <= cm.keys()
+        final_gap = measure(f, HAN)["center"] - measure(f, LATIN)["center"]
+        report["final_gap"] = round(final_gap, 3)
+        assert abs(final_gap - report["gaps"]["v8"] - report["applied_shift"]) < 0.02
+        assert abs(final_gap - report["gaps"]["v7"]) <= abs(report["gaps"]["v8"] - report["gaps"]["v7"]) + 0.01
         before = old.getBestCmap().keys()
         lost = sorted(before - cm.keys())
         report.update(audit=check, codepoints=len(cm), gained=len(cm.keys()-before),
@@ -134,15 +139,15 @@ def build(cfg):
     entry, = cfg.get_selected_cjk_entries()
     cores = variable_paths(Path("fonts/Variable"), cfg.family_name_compact)
     bases = CJKBaseResolver(cfg).resolve_variable_base(entry)
-    results = {}
-    for style in PROFILE["registered_weights"]:
-        results[style] = build_style(cfg, entry, cores, bases, style)
-        gc.collect()
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        jobs = {style:pool.submit(build_style, cfg, entry, cores, bases, style)
+                for style in PROFILE["registered_weights"]}
+        results = {style:job.result() for style, job in jobs.items()}
     assert len(list(DEST.glob("*.ttf"))) == 4
     for name in ("OFL.txt", "AUTHORS.txt", "personal/calibration.json", "config.json"):
         shutil.copy(name, DEST)
     (DEST / "metrics.json").write_text(json.dumps(
-        dict(commit=os.getenv("GITHUB_SHA"), before_calibration=results), indent=2, ensure_ascii=False)+"\n")
+        dict(commit=os.getenv("GITHUB_SHA"), faces=results), indent=2, ensure_ascii=False)+"\n")
 
 
 if __name__ == "__main__":

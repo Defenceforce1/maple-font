@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: compact-v8-${{ github.ref }}
-  cancel-in-progress: true
+  group: compact-v8-verified-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -42,11 +42,39 @@ jobs:
           find fonts -name '*.ttf'
       - name: Sample, merge and calibrate all four faces
         run: uv run --no-sync python -m personal.build
+      - run: uv run --no-sync python -m personal.summary
       - name: Checksum candidate files
         run: cd trial && sha256sum *.ttf > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: MapleMonoCompact-V8-Test1
           path: trial/
+          retention-days: 7
+          if-no-files-found: error
+
+  macos:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: MapleMonoCompact-V8-Test1
+          path: trial
+      - name: Verify the exact archive contents and linked Core Text faces
+        run: |
+          (cd trial && shasum -a 256 -c SHA256SUMS)
+          clang -fobjc-arc -framework Foundation -framework CoreText personal/coretext.m -o "$RUNNER_TEMP/check-fonts"
+          "$RUNNER_TEMP/check-fonts" trial/*.ttf
+      - uses: astral-sh/setup-uv@v7
+      - name: Measure available local system faces
+        run: uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compact-V8-macOS-metrics
+          path: mac-reference.json
           retention-days: 7
           if-no-files-found: error

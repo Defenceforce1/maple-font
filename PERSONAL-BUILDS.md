@@ -1,9 +1,26 @@
 # Maple Mono Compact V8
 
 This branch starts at [Maple Mono v8.0](https://github.com/subframe7536/maple-font/releases/tag/v8.0).
-It records the design targets and build plan. No personal V8 build has been released.
-The upstream build does not read [personal/calibration.json](personal/calibration.json).
-That file records the initial values and the exact reference archive for future tests.
+[Compact V8 test](https://github.com/Defenceforce1/maple-font/actions/workflows/personal-v8.yml?query=branch%3Apersonal-v8)
+creates a trial archive on eligible pushes. Open a successful run and download
+**MapleMonoCompact-V8-Test1** under Artifacts. Check the commit in `metrics.json`
+to distinguish runs. This workflow does not publish releases or change V7.
+
+The [build workflow](.github/workflows/personal-v8.yml) copies
+[the V8 preset](personal/upstream.json) into the runner's checkout, compiles
+the narrow Latin masters and resolves the CN variable pair. The personal
+builder reads [calibration.json](personal/calibration.json), samples both
+axes, applies the V7 profile and compares the four merged faces with V7.
+It translates Han and kana vertically by the nearest integer correction to
+the centroid gap, capped at 20 units and limited by sampled vertical clearance.
+Weight, width, scaling and punctuation changes require review. The macOS job
+checks family selection and compares installed reference faces separately.
+Missing system faces are recorded as skipped. No Apple outlines are packaged.
+
+The trial ZIP contains four TTFs, SHA256SUMS, licensing, inputs and reports.
+Check the files with `shasum -a 256 -c SHA256SUMS` inside the extracted folder.
+The summary uses the pre-shift measurements and the measured final gap.
+Character coverage losses are reported for review before promotion.
 
 ## Reference builds
 
