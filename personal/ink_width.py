@@ -18,6 +18,11 @@ def widen_ink(font, latin_scale=FACTOR, cn_scale=FACTOR):
         if unicodedata.east_asian_width(chr(cp)) in ("W", "F")
     }
     assert 1.0 <= latin_scale <= 1.15 and 1.0 <= cn_scale <= 1.15
+    # Keep the original V8 Han aspect ratio. The later uniform scale
+    # is the only resize for ideographs; retain the old punctuation profile.
+    ideographs = {name for cp, name in cmap.items()
+                  if 0x3400 <= cp <= 0x4DBF or 0x4E00 <= cp <= 0x9FFF
+                  or 0xF900 <= cp <= 0xFAFF or 0x20000 <= cp <= 0x323AF}
     protected = {
         glyph for cp, glyph in cmap.items()
         if 0x2500 <= cp <= 0x259F or 0x2800 <= cp <= 0x28FF
@@ -34,7 +39,7 @@ def widen_ink(font, latin_scale=FACTOR, cn_scale=FACTOR):
         points = list(coords)
         requested_scale = cn_scale if advance >= 2 * latin_advance or name in cn_names else latin_scale
         scale = requested_scale
-        if name in protected:
+        if name in protected or name in ideographs:
             scale = 1.0
         elif advance and points:
             xmin, xmax = min(x for x, y in points), max(x for x, y in points)
@@ -124,6 +129,7 @@ def widen_ink(font, latin_scale=FACTOR, cn_scale=FACTOR):
                 for value in record.CaretValue:
                     if hasattr(value, "Coordinate"):
                         value.Coordinate = otRound(scale * value.Coordinate + shift)
+    font["meta"].data["ihsc"] = b"1.0"
     font["meta"].data["hxsc"] = str(max(latin_scale, cn_scale)).encode("ascii")
     font["meta"].data["lxsc"] = str(latin_scale).encode("ascii")
     font["meta"].data["cxsc"] = str(cn_scale).encode("ascii")

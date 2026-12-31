@@ -19,7 +19,7 @@ from scripts.pipeline.format.cjk.static import CJKStaticMergeJob, merge_job
 from scripts.pipeline.paths import variable_paths
 
 DEST = Path("trial")
-FAMILY = "Maple Mono Compact V8 L300 C300"
+FAMILY = "Maple Mono Compact V8 Test 5"
 PS = FAMILY.replace(" ", "")
 OPTIONS = PROFILE["initial_values"]
 
@@ -54,37 +54,46 @@ def register(font, style, latin, cjk):
     font["post"].isFixedPitch = 1
 
 
-def calibrate(font, report):
+def calibrate(font, report, ref, target):
     # Match the V7 Chinese-to-Latin centroid gap, avoiding sub-unit changes.
     gaps = {v:report["han"][v]["center"] - report["latin"][v]["center"] for v in ("v7","v8")}
     han = report["han"]["v8"]
-    delta = otRound(gaps["v7"] - gaps["v8"])
-    shift = min(20, max(-20, delta))
-    shift = min(shift, max(0, int(918 - han["top"])))
-    shift = max(shift, min(0, int(-270 - han["bottom"])))
-    report.update(gaps=gaps, requested_shift=delta, applied_shift=shift)
-    # Fit the outline, not the advance. Match the median Han box around
-    # its ink center, keeping the baseline and the 2:1 grid unchanged.
-    floor = PROFILE["fit"]["minimum_scale"]
-    sx = min(1.0, max(floor, report["han"]["v7"]["width"] / han["width"]))
-    sy = min(1.0, max(floor, report["han"]["v7"]["height"] / han["height"]))
-    report.update(scale_x=sx, scale_y=sy)
+    report.update(gaps=gaps)
+    # Match Test 4 height without distorting the V8 pre-expansion outlines.
+    scale = target["height"] / han["height"]
+    assert .9 < scale < 1
+    shift = target["center"] - han["center"]
+    report.update(scale_x=scale, scale_y=scale, applied_shift=shift, test4=target)
     pivot = han["center"]
-    names = {name for cp,name in font.getBestCmap().items()
-             if 0x3400 <= cp <= 0x9fff or 0xf900 <= cp <= 0xfaff or
-             0x20000 <= cp <= 0x323af or 0x3040 <= cp <= 0x30ff}
+    cmap = font.getBestCmap()
+    assert cmap.keys() == ref.getBestCmap().keys()
+    refmap = ref.getBestCmap()
+    names = {name for cp,name in cmap.items() if 0x3400 <= cp <= 0x4DBF
+             or 0x4E00 <= cp <= 0x9FFF or 0xF900 <= cp <= 0xFAFF or 0x20000 <= cp <= 0x323AF}
+    count = 0
     for name in names:
         glyph = font["glyf"][name]
-        if glyph.numberOfContours > 0:
-            advance, _ = font["hmtx"][name]
-            if advance != 1100:
-                continue
-            center = advance / 2
-            for index, (x, y) in enumerate(glyph.coordinates):
-                glyph.coordinates[index] = (otRound(center + (x-center)*sx),
-                                            otRound(pivot + (y-pivot)*sy + shift))
-            glyph.recalcBounds(font["glyf"])
-            font["hmtx"][name] = (advance, glyph.xMin)
+        advance, _ = font["hmtx"][name]
+        assert glyph.numberOfContours >= 0
+        if not glyph.numberOfContours or advance != 1100:
+            continue
+        count += 1
+        for index, (x, y) in enumerate(glyph.coordinates):
+            glyph.coordinates[index] = (otRound(550 + (x-550)*scale),
+                                        otRound(pivot + (y-pivot)*scale + shift))
+        glyph.recalcBounds(font["glyf"])
+        font["hmtx"][name] = (advance, glyph.xMin)
+    report["scaled_han"] = count
+    assert count >= 27000
+    # Keep Test 4's previously calibrated kana and check the fixed grid.
+    for cp, name in cmap.items():
+        rn = refmap[cp]
+        assert font["hmtx"][name][0] == ref["hmtx"][rn][0]
+        if 0x3040 <= cp <= 0x30FF and name not in names:
+            font["glyf"][name] = ref["glyf"][rn]
+            font["hmtx"][name] = ref["hmtx"][rn]
+        if cp < 128 or 0x2200 <= cp <= 0x22FF:
+            assert font["glyf"][name].getCoordinates(font["glyf"])[0] == ref["glyf"][rn].getCoordinates(ref["glyf"])[0]
 
 
 def verify(path, style, old, report):
@@ -109,13 +118,13 @@ def verify(path, style, old, report):
         final_han = measure(f, HAN)
         report["final_han"] = final_han
         for axis in ("width", "height"):
-            relative_error = final_han[axis] / report["han"]["v7"][axis] - 1
-            print("Han size", style, axis, final_han[axis], "vs V7", relative_error)
-            assert abs(relative_error) <= PROFILE["fit"][f"max_relative_{axis}_error"]
+            relative_error = final_han[axis] / (report["han"]["v8"][axis]*report["scale_x"]) - 1
+            print("Han size", style, axis, final_han[axis], "vs uniform target", relative_error)
+            assert abs(relative_error) <= 0.002
         report["han"]["area_ratio"] = round(final_han["mean_area"]/report["han"]["v7"]["mean_area"], 5)
         final_gap = final_han["center"] - measure(f, LATIN)["center"]
         report["final_gap"] = round(final_gap, 3)
-        assert abs(final_gap - report["gaps"]["v8"] - report["applied_shift"]) < 0.25
+        assert abs(final_gap - report["gaps"]["v8"] - report["applied_shift"]) < 0.5
         assert abs(final_gap - report["gaps"]["v7"]) <= abs(report["gaps"]["v8"] - report["gaps"]["v7"]) + 0.01
         before = old.getBestCmap().keys()
         lost = sorted(before - cm.keys())
@@ -159,7 +168,9 @@ def build_style(cfg, entry, cores, bases, style, weights):
             report = compare(old, font)
             report["restored"] = restored
             report["outline_weights"] = {"latin": latin, "cjk": cjk}
-            calibrate(font, report)
+            target4 = json.loads(Path("test4/metrics.json").read_text())["faces"][style]["test4"]
+            with load_font(next(Path("test4").glob(f"*-{style}.ttf"))) as ref:
+                calibrate(font, report, ref, target4)
             save_font_atomic(font, target)
         verify(target, style, old, report)
     print("Metrics",style,json.dumps(report,ensure_ascii=False)[:1250])
@@ -180,7 +191,7 @@ def build(cfg):
     for name in ("OFL.txt", "AUTHORS.txt", "personal/calibration.json", "config.json"):
         shutil.copy(name, DEST)
     (DEST / "metrics.json").write_text(json.dumps(
-        dict(commit=os.getenv("GITHUB_SHA"), faces=results, trial=3,
+        dict(commit=os.getenv("GITHUB_SHA"), faces=results, trial=5,
              weight_search=weights, contrast=check_contrast(results)), indent=2, ensure_ascii=False)+"\n")
 
 
