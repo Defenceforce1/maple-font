@@ -1,17 +1,9 @@
-name: Compact Emacs specimen
+name: Compact Test 4 vs V7 in Emacs
 on:
   push:
-    branches: [personal-v8]
+    branches: [personal-v8-test4]
     paths: ['compact-emacs/**', '.github/workflows/compact-emacs.yml']
   workflow_dispatch:
-    inputs:
-      run:
-        description: Compact V8 Test 3 run ID (blank selects the newest available build)
-        required: false
-      compare_first:
-        description: Include the short-lived Test 1 and 2 references in a contrast specimen
-        type: boolean
-        default: false
 permissions:
   contents: read
   actions: read
@@ -19,69 +11,38 @@ jobs:
   specimen:
     runs-on: macos-latest
     timeout-minutes: 40
+    env:
+      COMPARE_FIRST: 'true'
     steps:
-      - name: Resolve available trial archives
-        id: builds
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REQUESTED_RUN: ${{ inputs.run }}
-          WANT_FIRST: ${{ github.event_name == 'push' || inputs.compare_first }}
-        run: |
-          run="$REQUESTED_RUN"
-          if [[ -z "$run" ]]; then
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=MapleMonoCompact-V8-Test3&per_page=30" \
-              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "personal-v8")] | max_by(.id).workflow_run.id // empty')
-          fi
-          [[ "$run" =~ ^[0-9]+$ ]]
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          first=false
-          if [[ "$WANT_FIRST" == true ]]; then
-            first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52890456052/artifacts" \
-              --jq 'any(.artifacts[]; .name == "MapleMonoCompact-V8-Test1" and .expired == false)')
-            if [[ "$first" == true ]]; then
-              first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52898876541/artifacts" \
-                --jq 'any(.artifacts[]; .name == "MapleMonoCompact-V8-Test2" and .expired == false)')
-            fi
-          fi
-          echo "COMPARE_FIRST=$first" >> "$GITHUB_ENV"
-          echo "Selected trial run $run, compare first trial: $first"
-
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: MapleMonoCompact-V8-Test3
-          run-id: ${{ steps.builds.outputs.run }}
+          run-id: 52899156969
           github-token: ${{ github.token }}
-          path: trial
+          path: test3
       - uses: astral-sh/setup-uv@v7
-      - uses: actions/download-artifact@v7
-        if: env.COMPARE_FIRST == 'true'
-        with:
-          name: MapleMonoCompact-V8-Test1
-          run-id: 52890456052
-          github-token: ${{ github.token }}
-          path: first
-      - uses: actions/download-artifact@v7
-        if: env.COMPARE_FIRST == 'true'
-        with:
-          name: MapleMonoCompact-V8-Test2
-          run-id: 52898876541
-          github-token: ${{ github.token }}
-          path: second
-      - name: Verify the builds and install on the temporary runner
+      - name: Make the four faces from the checked Test 3 archive
         run: |
-          (cd trial && shasum -a 256 -c SHA256SUMS)
+          (cd test3 && shasum -a 256 -c SHA256SUMS)
+          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.test4
+          (cd trial && shasum -a 256 *.ttf > SHA256SUMS)
+          clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/test4.m -o "$RUNNER_TEMP/check-fonts"
+          "$RUNNER_TEMP/check-fonts" trial/*.ttf
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MapleMonoCompact-V8-Test4
+          path: trial/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify the V7 reference and compare both families
+        run: |
           uv run --no-project --python 3.13 python -m personal.reference
-          mkdir -p ~/Library/Fonts
-          cp fonts/personal-work/v7-*.ttf trial/MapleMonoCompactV8*.ttf ~/Library/Fonts/
-          if [[ "$COMPARE_FIRST" == true ]]; then
-            (cd first && shasum -a 256 -c SHA256SUMS)
-            (cd second && shasum -a 256 -c SHA256SUMS)
-            uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/reference_face.py
-          fi
-          mkdir -p result
+          mkdir -p ~/Library/Fonts result
+          cp fonts/personal-work/v7-*.ttf trial/*.ttf ~/Library/Fonts/
+          cp trial/metrics.json result/
           uv run --no-project --python 3.13 --with fonttools==4.63.0 python compact-emacs/compare.py
       - name: Set up graphical GNU Emacs
         run: |
@@ -112,23 +73,16 @@ jobs:
             wait "$pid" || true
           done
           for size in 16 22; do
-            if [[ "$COMPARE_FIRST" == true ]]; then
-              grep -F 'second 定 Maple Mono Compact Second L300 C300 bold normal' "result/$size/metrics.txt"
-              grep -F 'first 定 Maple Mono Compact First L300 C300 bold normal' "result/$size/metrics.txt"
-              grep -F 'v8 定 Maple Mono Compact V8 L300 C300 bold normal' "result/$size/metrics.txt"
-              grep -F 'v8 Theorem Maple Mono Compact V8 L300 C300 bold normal' "result/$size/metrics.txt"
-              grep -F 'v8 Proof Maple Mono Compact V8 L300 C300 bold italic' "result/$size/metrics.txt"
-            fi
-            grep -F 'system 数 Hiragino Sans GB' "result/$size/metrics.txt"
-            grep -F 'system 定 Hiragino Sans GB' "result/$size/metrics.txt"
-            grep -F 'system L Menlo' "result/$size/metrics.txt"
-            grep -F 'v8 数 Maple Mono Compact V8' "result/$size/metrics.txt"
+            grep -F 'v8 数 Maple Mono Compact V8 Test 4 regular normal' "result/$size/metrics.txt"
+            grep -F 'v8 定 Maple Mono Compact V8 Test 4 bold normal' "result/$size/metrics.txt"
+            grep -F 'v8 Theorem Maple Mono Compact V8 Test 4 bold normal' "result/$size/metrics.txt"
+            grep -F 'v8 Proof Maple Mono Compact V8 Test 4 bold italic' "result/$size/metrics.txt"
             grep -F 'v7 数 Maple Mono Compact L300' "result/$size/metrics.txt"
           done
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Emacs-Compact
+          name: Emacs-Test4-vs-V7
           path: result
           retention-days: 7
           if-no-files-found: warn
