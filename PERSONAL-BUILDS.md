@@ -13,14 +13,14 @@ builder reads [calibration.json](personal/calibration.json), samples both
 axes, applies the V7 profile and compares the four merged faces with V7.
 It translates Han and kana vertically by the nearest integer correction to
 the centroid gap, capped at 20 units and limited by sampled vertical clearance.
-Weight, width, scaling and punctuation changes require review. The macOS job
+Han and kana ink can shrink by up to 2% per axis to approach V7 median bounds. Advance widths are unchanged. The V8 cv95 feature restores full-width Roman numerals. The macOS job
 checks family selection and compares installed reference faces separately.
 Missing system faces are recorded as skipped. No Apple outlines are packaged.
 
 The trial ZIP contains four TTFs, SHA256SUMS, licensing, inputs and reports.
 Check the files with `shasum -a 256 -c SHA256SUMS` inside the extracted folder.
 The summary uses the pre-shift measurements and the measured final gap.
-Character coverage losses are reported for review before promotion.
+Nine known V7 omissions are restored from matching flattened faces. Further coverage loss fails the build.
 
 ## Reference builds
 

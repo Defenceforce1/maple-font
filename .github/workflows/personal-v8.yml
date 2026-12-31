@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: compact-v8-verified-${{ github.ref }}
+  group: compact-v8-calibrated-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -38,14 +38,14 @@ jobs:
       - name: Compile narrow V8 masters
         run: |
           cp personal/upstream.json config.json
-          uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable --no-cn
+          uv run --no-sync python build.py --normal --no-liga --no-nf --no-hinted --format variable
           find fonts -name '*.ttf'
       - name: Sample, merge and calibrate all four faces
         run: uv run --no-sync python -m personal.build
       - run: uv run --no-sync python -m personal.summary
       - name: Checksum candidate files
         run: cd trial && sha256sum *.ttf > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MapleMonoCompact-V8-Test1
           path: trial/
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: MapleMonoCompact-V8-Test1
           path: trial
@@ -72,7 +72,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Measure available local system faces
         run: uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.mac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Compact-V8-macOS-metrics
           path: mac-reference.json

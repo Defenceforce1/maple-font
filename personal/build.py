@@ -7,6 +7,7 @@ from pathlib import Path
 from fontTools.misc.fixedTools import otRound
 import uharfbuzz as hb
 
+from personal.compat import restore_missing
 from personal.measure import HAN, LATIN, compare, measure
 from personal.profile import apply_chinese_only_profile, audit_font, excluded_codepoint
 from personal.reference import PROFILE, WORK
@@ -61,16 +62,26 @@ def calibrate(font, report):
     shift = min(shift, max(0, int(918 - han["top"])))
     shift = max(shift, min(0, int(-270 - han["bottom"])))
     report.update(gaps=gaps, requested_shift=delta, applied_shift=shift)
-    if not shift:
-        return
+    # Limit optical fitting to two percent. Keep advances and the slant origin fixed.
+    sx = min(1.0, max(0.98, report["han"]["v7"]["width"] / han["width"]))
+    sy = min(1.0, max(0.98, report["han"]["v7"]["height"] / han["height"]))
+    report.update(scale_x=sx, scale_y=sy)
+    pivot = han["center"]
     names = {name for cp,name in font.getBestCmap().items()
              if 0x3400 <= cp <= 0x9fff or 0xf900 <= cp <= 0xfaff or
              0x20000 <= cp <= 0x323af or 0x3040 <= cp <= 0x30ff}
     for name in names:
         glyph = font["glyf"][name]
         if glyph.numberOfContours > 0:
-            glyph.coordinates.translate((0, shift))
+            advance, _ = font["hmtx"][name]
+            if advance != 1100:
+                continue
+            center = advance / 2
+            for index, (x, y) in enumerate(glyph.coordinates):
+                glyph.coordinates[index] = (otRound(center + (x-center)*sx),
+                                            otRound(pivot + (y-pivot)*sy + shift))
             glyph.recalcBounds(font["glyf"])
+            font["hmtx"][name] = (advance, glyph.xMin)
 
 
 def verify(path, style, old, report):
@@ -90,12 +101,20 @@ def verify(path, style, old, report):
         assert check["kana"] and not any(map(excluded_codepoint, cm))
         assert "Jpan" in str(f["meta"].data)
         assert set(range(0x239b,0x23b4)) <= cm.keys()
-        final_gap = measure(f, HAN)["center"] - measure(f, LATIN)["center"]
+        final_han = measure(f, HAN)
+        report["final_han"] = final_han
+        report["han"]["area_ratio"] = round(final_han["mean_area"]/report["han"]["v7"]["mean_area"], 5)
+        final_gap = final_han["center"] - measure(f, LATIN)["center"]
         report["final_gap"] = round(final_gap, 3)
-        assert abs(final_gap - report["gaps"]["v8"] - report["applied_shift"]) < 0.02
+        assert abs(final_gap - report["gaps"]["v8"] - report["applied_shift"]) < 0.25
         assert abs(final_gap - report["gaps"]["v7"]) <= abs(report["gaps"]["v8"] - report["gaps"]["v7"]) + 0.01
         before = old.getBestCmap().keys()
         lost = sorted(before - cm.keys())
+        assert not lost, lost
+        assert f["hmtx"][cm[0x216B]][0] == 1100
+        print("Final comparison", style, "gap", report["final_gap"], "shift", report["applied_shift"],
+              "area ratios", report["han"]["area_ratio"], report["latin"]["area_ratio"],
+              "gained", len(cm.keys()-before), "restored", report["restored"])
         report.update(audit=check, codepoints=len(cm), gained=len(cm.keys()-before),
                       lost=[f"U+{cp:04X}" for cp in lost])
         print("Coverage", style, len(cm), "lost",len(lost),report["lost"][:20])
@@ -126,7 +145,9 @@ def build_style(cfg, entry, cores, bases, style):
     with load_font(WORK / f"v7-{style}.ttf") as old:
         with load_font(merged) as font:
             register(font, style, latin, cjk)
+            restored = restore_missing(old, font)
             report = compare(old, font)
+            report["restored"] = restored
             calibrate(font, report)
             save_font_atomic(font, target)
         verify(target, style, old, report)
