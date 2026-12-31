@@ -22,6 +22,8 @@ Check the files with `shasum -a 256 -c SHA256SUMS` inside the extracted folder.
 The summary uses the pre-shift measurements and the measured final gap.
 Nine known V7 omissions are restored from matching flattened faces. Further coverage loss fails the build.
 
+[Test 1 results and download](documentation/compact-v8-test1.md)
+
 ## Reference builds
 
 Use [the V7 L300 C300 release](https://github.com/Defenceforce1/maple-font/releases/tag/personal-compact-l300-c300-b525-x108-103-line090-38497360671)
@@ -102,12 +104,13 @@ choosing cv95. Check glyphs added in V8 independently of the V7 coverage test.
 
 Follow the [V7 workflow](https://github.com/Defenceforce1/maple-font/blob/v7/.github/workflows/personal-300.yml)
 for build and test separation. Limit automatic V8 builds to relevant changes on
-`personal-v8`. Documentation alone should not trigger compilation. While V7 is
-the default branch, use branch push triggers for a V8-only workflow.
+`personal-v8`. Documentation alone should not trigger compilation. Use branch
+push triggers for V8 and enable manual runs from the default branch.
 Keep write permissions confined to an explicit release job. Pin every release
 tag to the tested commit. Use `personal-v8.0-test.N` for selected prereleases
-and `personal-v8.0-rN` for accepted revisions. Keep V7 as the default branch
-and latest stable download during evaluation. Maintain a separate V8 index.
+and `personal-v8.0-rN` for accepted revisions. Use `personal-v8` as the
+default development branch. Keep V7 as the latest stable download during
+evaluation and maintain a separate V8 index.
 
 ## Acceptance checklist
 
