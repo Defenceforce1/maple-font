@@ -14,7 +14,7 @@ int main(int argc, const char *argv[]) {
                 return 1;
             }
         }
-        NSString *family = @"Maple Mono Compact V8";
+        NSString *family = @"Maple Mono Compact V8.1";
         CTFontRef base = CTFontCreateWithName((__bridge CFStringRef)family, 14, NULL);
         NSArray *styles = @[@"Regular", @"Italic", @"Bold", @"BoldItalic"];
         CTFontSymbolicTraits mask = kCTFontItalicTrait | kCTFontBoldTrait;
@@ -25,7 +25,7 @@ int main(int argc, const char *argv[]) {
                                : (CTFontRef)CFRetain(base);
             if (!face) return 1;
             NSString *ps = CFBridgingRelease(CTFontCopyPostScriptName(face));
-            NSString *expected = [@"MapleMonoCompactV8-" stringByAppendingString:styles[i]];
+            NSString *expected = [@"MapleMonoCompactV81-" stringByAppendingString:styles[i]];
             UniChar chars[] = { 'A', 0x4e2d, 0x03bb, 0x3042 };
             CGGlyph glyphs[4];
             CGSize widths[4];
