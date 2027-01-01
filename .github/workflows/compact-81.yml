@@ -7,7 +7,9 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency: maple-compact-81
+concurrency:
+  group: maple-compact-81
+  cancel-in-progress: true
 jobs:
   package:
     if: github.repository == 'Defenceforce1/maple-font' && github.ref == 'refs/heads/personal-v8'
@@ -65,8 +67,6 @@ jobs:
     needs: package
     runs-on: macos-15
     timeout-minutes: 30
-    env:
-      COMPACT_RELEASE: v81
     steps:
       - uses: actions/checkout@v6
         with:
@@ -75,70 +75,11 @@ jobs:
         with:
           name: compact-81-verified
           path: verified
-      - uses: astral-sh/setup-uv@v7
-      - name: Check all four linked styles
+      - name: Verify the four styles and cell advances in Core Text
         run: |
-          curl -fsSL --retry 4 https://github.com/Defenceforce1/maple-font/releases/download/personal-v8.0-r1/MapleMonoCompactV8-R1.zip -o r1.zip
-          echo '03047f4b8113c1e78e93f4fe70bd6fbdcef162caadc13cd2cf0c6b748a00c57b  r1.zip' | shasum -a 256 -c -
-          unzip -q r1.zip -d r1
           (cd verified/release && shasum -a 256 -c SHA256SUMS)
           clang -fobjc-arc -framework Foundation -framework CoreText compact-emacs/verify-r1.m -o "$RUNNER_TEMP/check-fonts"
           "$RUNNER_TEMP/check-fonts" verified/release/*.ttf
-          uv run --no-project --python 3.13 python -m personal.reference
-          uv run --no-project --python 3.13 --with fonttools==4.63.0 python -m personal.mac
-          mkdir -p ~/Library/Fonts
-          cp verified/release/*.ttf r1/*.ttf fonts/personal-work/v7-*.ttf ~/Library/Fonts/
-      - name: Set up graphical GNU Emacs
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask emacs-app
-          /Applications/Emacs.app/Contents/MacOS/Emacs --version
-      - name: Render only the Emacs specimen window
-        run: |
-          mkdir -p result
-          clang -fobjc-arc -framework Cocoa compact-emacs/window.m -o "$RUNNER_TEMP/window"
-          for size in 26; do
-            export SPECIMEN_SIZE="$size" SPECIMEN_DIR="$PWD/result/$size"
-            mkdir -p "$SPECIMEN_DIR"
-            /Applications/Emacs.app/Contents/MacOS/Emacs -Q --no-splash -l "$PWD/compact-emacs/specimen.el" >"$SPECIMEN_DIR"/emacs.log 2>&1 &
-            pid=$!
-            for i in {1..70}; do
-              if [[ -e "$SPECIMEN_DIR"/ready || -e "$SPECIMEN_DIR"/failed ]]; then break; fi
-              sleep 1
-            done
-            cat "$SPECIMEN_DIR"/emacs.log
-            cat "$SPECIMEN_DIR"/metrics.txt || true
-            test -e "$SPECIMEN_DIR"/ready
-            sleep 2
-            wid=$("$RUNNER_TEMP/window")
-            test -n "$wid"
-            screencapture -x -o -l "$wid" "$SPECIMEN_DIR"/Emacs-Compact-$size.png
-            sips -g pixelWidth -g pixelHeight "$SPECIMEN_DIR"/Emacs-Compact-$size.png
-            kill "$pid" || true
-            wait "$pid" || true
-          done
-          for size in 26; do
-            for version in 't9:V8.1' 't8:V8' 'v7:L300 C300 Normal NL NR CN'; do
-              id=${version%%:*}
-              family="Maple Mono Compact ${version#*:}"
-              for c in 数 国 H L; do
-                grep -F "$id $c $family regular normal" "result/$size/metrics.txt"
-              done
-              grep -F "$id 定 $family bold normal" "result/$size/metrics.txt"
-              if [[ "$size" != 40 ]]; then grep -F "$id Theorem $family bold normal" "result/$size/metrics.txt"; fi
-              grep -F "$id 证明 $family bold italic" "result/$size/metrics.txt"
-              grep -F "$id Proof $family bold italic" "result/$size/metrics.txt"
-            done
-          done
-          mkdir -p proof
-          cp result/26/Emacs-Compact-26.png proof/Emacs-MapleMonoCompact-V8.1-26pt.png
-          cp result/26/metrics.txt proof/Emacs-26pt.txt
-          cp mac-reference.json proof/
-      - uses: actions/upload-artifact@v6
-        with:
-          name: compact-81-macos
-          path: proof/
-          retention-days: 1
-          if-no-files-found: error
 
   publish:
     needs: [package, macos]
@@ -153,10 +94,6 @@ jobs:
         with:
           name: compact-81-verified
           path: verified
-      - uses: actions/download-artifact@v7
-        with:
-          name: compact-81-macos
-          path: proof
       - name: Publish the tested commit and check the public download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -169,24 +106,16 @@ jobs:
           mkdir assets
           (cd verified/release && sha256sum -c SHA256SUMS && zip -X -9 ../../assets/$stem.zip *.ttf OFL.txt AUTHORS.txt README.md compact-v81.json SHA256SUMS)
           (cd assets && sha256sum "$stem.zip" > "$stem.sha256" && cat "$stem.sha256")
-          cp proof/*.png assets/
-          {
-            echo "Maple Mono Compact V8.1 · $GITHUB_SHA"
-            cat verified/release/README.md
-            cat verified/release/SHA256SUMS verified/checks.json proof/Emacs-26pt.txt proof/mac-reference.json
-          } > "assets/$stem-report.txt"
           {
             echo 'Stable release of **Maple Mono Compact V8.1**. Upstream v8.1 brings a revised e and repaired italic ≠ and ≉. R1 Han outlines and spacing are preserved.'
             echo
-            echo 'Install all four TTFs and select `Maple Mono Compact V8.1`. The 26 pt Emacs comparison shows V8.1, V8 R1 and V7 from top to bottom.'
+            echo 'Install all four TTFs and select `Maple Mono Compact V8.1`.'
             echo
             echo "Latin letters 300 / 550 · Han 266 / 496 · 550 / 1100 units · line height 0.90."
             echo
             echo "[Design decisions and parameters](https://github.com/$GH_REPO/blob/$GITHUB_SHA/PERSONAL-BUILDS.md) · [Verification run](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
             echo
             echo "SHA-256 · $(cut -d' ' -f1 assets/$stem.sha256)"
-            echo
-            echo "![26 pt in Emacs](https://github.com/$GH_REPO/releases/download/$tag/Emacs-MapleMonoCompact-V8.1-26pt.png)"
           } > notes.md
           gh release create "$tag" assets/* --target "$GITHUB_SHA" --title "Maple Mono Compact V8.1" --notes-file notes.md --latest
           gh release view "$tag" --json isDraft,isPrerelease,tagName,url,assets

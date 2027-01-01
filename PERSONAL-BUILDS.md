@@ -23,7 +23,7 @@ of 1.01 around y = 380 and a downward shift of 3 units. Apply no further scaling
 | Cell widths | 550 / 1100 | 550 / 1100 |
 
 The grid uses 1000 units per em, line-height factor 0.90, ascent 918, descent
-−270 and zero line gap. The comparison shows V8.1, V8 R1 and V7 in that order.
+−270 and zero line gap.
 
 The GitHub workflow checks out the pinned upstream commit in a separate directory
 and applies the personal preset and build module there. It verifies the R1 archive
