@@ -34,11 +34,12 @@ jobs:
           git status --short
           cp -R personal upstream/
           cd upstream
-          cp personal/compact81-preset.json config.json
           curl -fsSL --retry 4 https://github.com/Defenceforce1/maple-font/releases/download/personal-v8.0-r1/MapleMonoCompactV8-R1.zip -o r1.zip
           echo '03047f4b8113c1e78e93f4fe70bd6fbdcef162caadc13cd2cf0c6b748a00c57b  r1.zip' | shasum -a 256 -c -
           unzip -q r1.zip -d r1
           uv sync --locked --python 3.13
+          uv run --no-sync python -m unittest discover -s scripts/tests
+          cp personal/compact81-preset.json config.json
           uv run --no-sync build.py --dry
           uv run --no-sync python -m personal.reference
           uv run --no-sync build.py --normal --no-liga --no-nf --no-hinted --format variable
@@ -47,14 +48,13 @@ jobs:
           cp OFL.txt AUTHORS.txt personal/compact-v81.json release/
           cp ../PERSONAL-BUILDS.md release/README.md
           (cd release && sha256sum *.ttf > SHA256SUMS)
-      - name: Check the release code and upstream suite
+      - name: Check release code
         working-directory: upstream
         run: |
           uv run --no-sync ruff format personal/compact81.py
           uv run --no-sync ruff format --check personal/compact81.py
           uv run --no-sync ruff check personal/compact81.py
           uv run --no-sync ty check
-          uv run --no-sync python -m unittest discover -s scripts/tests
       - uses: actions/upload-artifact@v6
         with:
           name: compact-81-verified
@@ -83,7 +83,7 @@ jobs:
 
   publish:
     needs: [package, macos]
-    if: github.ref == 'refs/heads/personal-v8' && github.repository == 'Defenceforce1/maple-font'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/personal-v8' && github.repository == 'Defenceforce1/maple-font'
     permissions:
       contents: write
       actions: read
